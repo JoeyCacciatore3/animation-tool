@@ -63,12 +63,21 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
 6. Making the base: procedural stride, video tracing, retargeting between families.
 7. Later: physics on top (Jolt's ragdoll follow — §3h), faces (§3i), learned posing, capture.
 
-## 7. For Joey to decide
-1. **The name** (`animation-tool` is a working name).
-2. **Stack:** TypeScript + Vite + three.js in the browser (as our games), or measure Babylon's built-in retargeting
-   first (§3h).
-3. **Browser page or desktop app** (both run locally; a desktop app can read and write files directly).
-4. **One core with the map editor** — the agent's idea: the command list, transactions, saving and the agent bridge
-   written once, used by both tools.
-5. **The first skeleton family** — the humanoid base, and how realistic its proportions are (§4 Not decided).
-6. **GitHub:** a private repository for backup, when there is code.
+## 7. Decided (Joey, 2026-12-12: "let's do what makes the most sense" — the agent's reading of each, from the research)
+1. **Name:** later ("I'm not really worried about the name for now").
+2. **Stack — both, as Joey asked ("maybe both 3JS and Babylon's built in retargeting"):** TypeScript and Vite; three.js
+   draws. Babylon's retargeting (read 2026-12-12, its docs) is per bone by name: each key moved from the source bone's
+   rest frame into the target's (`v_dst = W_target · (W_src⁻¹ · (v_src · P_src)) · P_target⁻¹`), the root's travel
+   scaled by hip height, an optional ground correction — no chains of different lengths, no foot locking. So our core
+   does that step itself and adds chains and foot locking (§1, `animation-systems` §5); Babylon runs beside it without
+   a screen (its `NullEngine` loads glTF in Node — its docs) as a second answer to compare. ⚠ Exporting from Babylon
+   in Node is checked when it is first used.
+3. **A page in the browser, served on this machine,** with a small local server that reads and writes the project's
+   files and carries the agent's bridge (as AnimStudio — §3d): the fastest to build, any browser. A desktop wrapper
+   only if a need shows.
+4. **The map editor's share:** the command list, transactions, saving and the agent bridge are their own package in
+   this repository with nothing about animation in them; the map editor uses that package when its work starts. ⚠
+5. **The first skeleton family: the human base,** Joey's own proportions ("we can even use my body, or my proportions,
+   or my face").
+6. **GitHub: a public repository** ("we cannot keep using GitHub with private repos as a cost of money"). What follows
+   from public: `development.md` §Public.

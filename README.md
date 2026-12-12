@@ -6,7 +6,8 @@ design in draft (`docs/DESIGN.md`), nothing built.**
 | File | Holds |
 | --- | --- |
 | `docs/research.md` | everything read so far, with sources: skeleton families, how studios make lifelike motion, capture, existing tools, posing, editing tools, engines, faces |
-| `docs/DESIGN.md` | the proposed design — a draft until Joey approves it |
+| `docs/DESIGN.md` | the proposed design — a draft until Joey approves it; its §7 holds his answers |
+| `docs/development.md` | how the code will be built, checked and committed; what a public repository means |
 | skill `animation-systems` | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project |
 | `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only |
 
@@ -23,3 +24,4 @@ design in draft (`docs/DESIGN.md`), nothing built.**
   Cascadeur.
 - **Never locked in:** three.js preferred, but no engine chosen without knowing the landscape.
 - **Its own project**, the knowledge ported over properly (this folder).
+- **Stack, page, first family, public GitHub** — `docs/DESIGN.md` §7.
