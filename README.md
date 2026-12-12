@@ -1,0 +1,25 @@
+# animation-tool (working name)
+
+Our own tool for rigging and animating characters and creatures, for any game we make. **Status: research done,
+design in draft (`docs/DESIGN.md`), nothing built.**
+
+| File | Holds |
+| --- | --- |
+| `docs/research.md` | everything read so far, with sources: skeleton families, how studios make lifelike motion, capture, existing tools, posing, editing tools, engines, faces |
+| `docs/DESIGN.md` | the proposed design — a draft until Joey approves it |
+| skill `animation-systems` | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project |
+| `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only |
+
+## Decided (Joey, 2026-12-12)
+- **Our own library:** "creating our own unique animations and rigging so we can truly create our full own library and
+  update areas as needed" — every clip made by us; borrowed clip libraries are what it replaces.
+- **Our own tool, both worlds:** "a combination of automated methods plus the method way where I can manipulate and
+  edit details … you would create the base and overall animations and I could go through and do fine edits"; "any of
+  the tools should be both worlds … Humans can always do edits and use it and AI still has the ability to make edits".
+  Mirrored edits where a move is symmetrical, one side where it isn't; values as named settings; variants per
+  scenario.
+- **Understand the machinery first:** high-end movement "comes out looking bad" when it isn't understood.
+- **Free and open tools only** unless there is an explicit need to pay; Blender for rigging and keyframing, no
+  Cascadeur.
+- **Never locked in:** three.js preferred, but no engine chosen without knowing the landscape.
+- **Its own project**, the knowledge ported over properly (this folder).

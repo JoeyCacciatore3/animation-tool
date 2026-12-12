@@ -1,0 +1,248 @@
+# Research — rigs and animation for our own characters and creatures (2026-12-12)
+_Moved here 2026-12-12 from Keepsake Isle (`the-enclosure:docs/research/rigs-and-animation.md`), where the research
+began; `the-enclosure:` paths are that repository's files. The design built from it: `DESIGN.md`._
+_Joey (2026-12-12): "a better rigging system and animation system so we can create a more life-like 3D character …
+instead of having the Chibi form … more of a standard humanoid … our own rigging for monsters … large bosses or
+different monsters … are these all separate rigging or is there an intelligent smart way to do this?"; "a human as
+[the base] … elves or whatever … still have more or less the same base core". **The goal (Joey, 2026-12-12): "creating
+our own unique animations and rigging so we can truly create our full own library and update areas as needed"** —
+every motion ours, made by us; borrowed clip libraries are what it replaces, never its source. For any future
+project; RESEARCH. ✓ read at the source · (2nd) a write-up · ⚠ inferred. The craft of rigging, weights, retargeting and
+exporting: skill `blender-game-characters` (its §1–2 already holds proportion classes and the retarget's steps)._
+
+## 1. One skeleton or many? Engines' answer: shared where bodies are alike, shared blocks where they're not
+- **Compatible skeletons** ✓ (Unreal 5.9, "Retargeting Bipeds with IK Rig"): characters "with similar proportions and
+  hierarchies" share one skeleton and its animation directly.
+- **Retargeting by chains, not bones** ✓ (Unreal 5.9, "IK Rig Animation Retargeting"): each rig names its chains —
+  spine, arms, legs, neck, head (fingers optional) — and a retarget root (the pelvis); chains map by name, "if your
+  target character contains more arm joints than your source, the retargeting behavior still works", which is how one
+  library serves "characters with vastly different skeleton hierarchies and proportions"; IK goals after the copy to
+  plant feet and keep stride.
+- **Rigs assembled from blocks** ✓:
+  - Unreal's **Modular Control Rig** (5.9 docs; experimental): modules — spine, neck, arm, leg, foot, finger, and for
+    animals a hind leg (three-bone, reverse joint), an animal spine (hips and chest apart), a variable-length neck, a
+    tail with dynamics — joined at sockets by connectors that "work on many different skeletons". At Unreal Fest 2024
+    (a transcript (2nd)) Epic rigged a zebra "in about a minute", the same modules on an elephant (the tail module as
+    its trunk), and an alligator with quadruped modules below and biped above.
+  - Blender's **Rigify** (Blender 5.3 manual ✓): a meta-rig is "an assembly of bone chains", each chain a sub-rig type —
+    spines, tails, heads; arms, legs, paws (front and rear), tentacles, fingers; a face — and "an infinite number of
+    meta-rigs can be built from the same rigging blocks"; predefined human, quadruped, cat, wolf, horse and shark;
+    one Generate makes every control and deform bone. Free, in the tool our pipeline already scripts.
+
+## 2. Moving many bodies well with little hand animation
+- **Physics first, a few poses on top** ✓ (David Rosen, Wolfire, "An Indie Approach to Procedural Animation", GDC 2014 —
+  the transcript and slides): the body moves by simple physics ("controller input equals acceleration … never interfere
+  with it"); the run is **two key poses**, pass and reach, stepped by the distance travelled like a surveyor's wheel so
+  the feet never slide, walk and run blended in stride; interpolation cubic, not linear; crouches and landings through
+  **spring-dampers** for easing and follow-through; "first you do no harm to the gameplay". One artist-programmer
+  animated a whole game so.
+- **Ours today** [M]: KayKit's chibi rig and clip library on Joey's body (`the-enclosure:docs/research/player-movement.md`, `the-enclosure:docs/research/people-who-move.md`);
+  monsters each the pack's own rig and clips (`the-enclosure:docs/research/drawing-enemies.md`); no procedural layer beyond a spring tail.
+
+## 3. Making our own clips — tools and terms
+- **Blender** — keyframing on a Rigify control rig, scripted export (skill `blender-game-characters`,
+  `references/clip-authoring.md`). Free.
+- **Cascadeur** ✓ (cascadeur.com plans and EULA, version 27 Nov 2026): AI-assisted posing (AutoPosing — fingers,
+  quadrupeds on Pro; it "reads the surrounding environment" since 2026.2), AutoPhysics (a physically accurate version
+  of the animation, ballistic arcs, secondary motion), in-betweening, mocap clean-up. **Terms:** Free is non-commercial
+  only — and "Commercial Use arises from the time such creation … begins", so a game meant to be sold rules it out from
+  the first clip; **Indie** ($96 a year) caps revenue at $100,000 — under Joey's $1M line; **Pro** ($396 a year)
+  "commercial use with no limits", retargeting, interaction with the environment. Annual plans keep a perpetual build.
+  **Out** (Joey, 2026-12-12: free tools only unless there's an explicit need — `the-enclosure:docs/decisions/tech-stack.md` §Tools
+  and services): the free plan can't make a game that's sold, and the plans that can are paid.
+- Not yet read: face animation.
+
+## 3a. How acclaimed studios make lifelike motion (read 2026-12-12)
+_Joey: "do research into what we could create at the highest quality" — free tools only (§3)._
+- **Realistic games mix capture and keyframes.** Uncharted: Drake's Fortune ✓ (Naughty Dog, GDC 2008 slides): mocap
+  for "grounding in reality", keyframes for traversal and stunts; the keyframe side used "poor man's mocap" — film
+  video reference, trace the extreme poses, add punch to timing, accentuate poses — and the mocap side was thinned
+  to key poses so both read alike; about 40% mocap, 60% keyframe (a write-up (2nd)). On top: additive layers (breathing,
+  randomness, flinches, ~150 cover poses) and partial-body layers (reloads, face).
+- **Anthem** ✓ (its BioWare animator, 80.lv): mocap for locomotion because weight "is very hard to keyframe"; melee
+  from mocap then heavily edited; flight, magic and short snappy actions keyed from scratch; 2–4 animators; a polish
+  took "a few hours … vs a few days" keying. **BioShock** ✓ (80.lv): mocap as the base, cleaned or replaced as scenes
+  matured. **Hitman: Absolution** (Simon Unger, GDC 2013, a summary (2nd)): mocap is a starting point — "flat and
+  weightless" until an animator's pass; about the same quality as keyframing in half the time.
+- **The Last of Us Part II** (GDC 2021, Mach & Zhuravlov, a summary (2nd); Mach's reel ✓): motion matching for
+  locomotion, traversal, melee and cover; player locomotion 2,627 clips, 2 h 17 min; human NPCs share movesets, male
+  and female enemies one set; medium and short takes, not long unbroken ones.
+- **Creatures — Horizon Zero Dawn** ✓ (Richard Oud, GDC 2018 transcript): the machines were keyframed, animated like
+  real animals from video reference (deer, antelope); the body read as rear, body and a leading head; turn cycles of
+  0°, 90° and 180° per cycle with their paths drawn on the ground as guides; the big boss built first and its parts
+  cut down for smaller machines.
+- **Physics on top — Uncharted 4** ✓ (Mach, GDC 2017 transcript): ragdolls powered to follow the animation, soft
+  joint motors plus a stabilising controller; full ragdoll for deaths, hand-animated hit reactions.
+
+## 3b. Capturing our own motion, free (2026-12-12)
+- Free clip libraries (CMU, ACCAD, 100STYLE) were read and are **not our direction** — the goal is our own library
+  (header). Their licences are kept in skill `blender-game-characters` (`references/clip-authoring.md` §5).
+- **FreeMoCap** ✓ (docs and repo): free, AGPL-3.0 program; 3D needs two or more cameras, three recommended, a printed
+  ChArUco board; phone videos are imported and lined up by sound or a light flash; one person at a time; exports to
+  Blender. Its default body model (RTMPose whole-body) is trained on COCO-WholeBody, whose authors say commercial use
+  needs a paid licence (rtmlib issue #65) → **out**; its MediaPipe option uses BlazePose GHUM 3D, weights Apache 2.0
+  (model card ✓) → usable. Validation (a dissertation, as the docs report it (2nd)): walking within ~30 mm against
+  marker capture; MediaPipe's smoothing lags fast moves. ⚠ Not yet checked: that AGPL leaves the recordings ours; how
+  well it turns points into bone rotations (forearm twist, fingers).
+- **Motion matching code:** Daniel Holden's example (MIT ✓, builds for the web); the data it ships with is LAFAN1,
+  non-commercial, so it would run on our own data.
+
+## 3c. What it could mean: our own library at the highest quality, free ⚠
+- **Every clip made by us,** through our own animation tool (§4): the agent's base by automated methods, Joey's
+  edits by eye. Sources of the base, all ours: video Joey films (traced, as Naughty Dog's "poor man's mocap"), our own
+  capture (FreeMoCap with MediaPipe and phones — only after a test shows fast moves hold), procedural motion (§2).
+- **Locomotion's weight** — why studios capture it — comes from our own recordings and the procedural layer, then
+  the edit pass. Motion matching later, on our own data, if its cost fits a phone (unmeasured).
+- **Creatures:** keyed from animal video reference (Horizon), procedural on top (§2).
+- **Physics on top:** powered ragdoll for deaths and falls, keyed hit reactions (Uncharted 4).
+
+## 3d. Existing browser animation tools — to learn from or build on (read 2026-12-12)
+- **Mesh2Motion** ✓ (mesh2motion.org, its repo): code MIT, rigs and animations CC0, ~3,900 GitHub stars, one
+  developer since 2023 (Scott Petrovic). Mixamo-like: import a model, pick a skeleton type, fit the bones, auto-skin,
+  apply clips, export GLB/FBX. Skeleton templates for humans, birds, dragons, spiders, kaiju, foxes, horses, fish,
+  snakes; Blender source files of every rig and clip published. ⚠ Not a key-by-key editor as far as its pages show.
+- **AnimStudio** ✓ (repo, PROJECT.md): AGPL-3.0, "the licence covers AnimStudio's code, not what you make with it".
+  Closest to our tool: **one command registry** runs menus, shortcuts and the AI's 44 MCP tools alike (Claude sees the
+  viewport, keys poses, adjusts sliders); a **base layer + additive "My edits" layer**, so hand edits never damage the
+  motion under them; sliders (stride, energy, lean, arms out, keep head level…); drag-a-dot posing with IK, lock feet,
+  mirror and flip, pose library, dope sheet, graph editor; foot contacts with slide/sink checks; retargeting; a
+  standard skeleton with fixed names and identity rest rotations so moving a joint keeps every clip; a pure engine core
+  run by Node tests. Humanoids only; built around borrowed packs; video capture (MediaPipe) parked.
+- **Pose Studio** ✓ (repo): GPL-3.0+, for Unreal's Manny rig only. Dope sheet and graph editor side by side,
+  animation layers, live mirroring, IK/FK per limb, and a **"body follow"** solver — a reach spreads through shoulder
+  and spine while the legs hold, lifting a foot shifts the pelvis to the standing leg (no momentum, no uneven ground);
+  core (keys, curves, layers) apart from the three.js scene; tests against the real rig. Live web app to try.
+- **Three Animation Studio** (MIT): a general modelling-and-animation studio on three.js; character tools an add-on.
+  Smaller ones: tigerabrodi's skeleton editor (MIT), o-stahl's keyframe tool (MIT), Roboticela Animator (AGPL,
+  archived), Animateur (MediaPipe from video, previs).
+- **Licences** ⚠ (to read in the licence texts before code is reused): MIT code can be built on freely; GPL/AGPL code
+  copied in makes our tool GPL/AGPL when shared; studying any of them for ideas is free.
+- ⚠ Mostly recent one-developer projects; their quality is unmeasured — tried before anything is taken from them.
+
+## 3e. The plan to the tool — APPROVED (Joey, 2026-12-12: "Go ahead")
+Each step shown to Joey and approved before the next. 1 **core machinery** (rest poses, rotations, blending, additive
+layers, IK, foot planting, root motion, retargeting, ragdolls — skills checked against primary sources, gaps filled);
+2 **automated posing** (few points placed, the body follows; free and open); 3 **what professional tools give
+animators** (Blender, Maya, Unreal); 4 **the engine landscape** (browser renderers and physics,
+`the-enclosure:docs/decisions/tech-stack.md` §Engine); 5 **faces** (short); 6 **the tool designed** from 1–5 and the reference apps,
+shown to Joey, then a new project with the knowledge ported. Mesh2Motion's CC0 rigs and clips downloaded as a
+reference library — **downloaded 2026-12-12 to its own Desktop folder** (Joey: "its own folder … localized … not
+overlapping or interfering with anything else"): project `mesh2motion-library`, `~/Desktop/mesh2motion-library`, its
+README the inventory and licence exceptions.
+**Step 1 done 2026-12-12:** the skills audited (most explained engine use, not the machinery); a baseline test showed
+what a model gets wrong unaided (hips dropped for reach, contacts by height, loops by linear spread, no precision
+floor); new skill `animation-systems` holds only those lessons, from Holden's articles, Kavan's skinning paper, the
+glTF skin tutorial, Rapier's joint docs and three.js r187 source; `blender-game-characters` retargeting got the
+velocity-first contacts and the crouch warning. Not covered yet: motion matching (later, if wanted), faces (step 5). The agent's idea, not decided: the
+animation tool and the map editor share one core (one command set for Joey and the agent) — looked at in 6.
+
+## 3f. Automated posing — a few points placed, the body follows (step 2, read 2026-12-12)
+- **Unreal's IK Rig** ✓ (5.9 docs, "IK Rig Solvers"): a **stack of solvers run in order** — Body Mover first (moves
+  and turns the hips from where the feet goals are; humanoids set its rotation to 0 or the body leans toward the moved
+  goal; for many-legged creatures the rotation looks right), then Limb IK per arm and leg, or **Full Body IK** (many
+  goals at once, each pulling on the whole body). Full Body IK's controls per bone: **stiffness** (0 free … 1 locked —
+  the pelvis is stiffened because it "is rotating too aggressively"), **limits** per axis (free, limited min/max,
+  locked), **preferred angles** (which way a knee or elbow bends); globally: iterations, a mass multiplier (larger
+  characters need it higher, and more iterations), stretch, root behaviour. Bones can be excluded from the solve.
+- **FABRIK** ✓ (Aristidou & Lasenby 2011, the paper; extended 2016): works on joint positions, not angles — each
+  joint placed on the line toward its neighbour at its bone's length, backward from the goal then forward from the
+  root, repeated; few iterations, "visually realistic poses". Several goals: each chain solved in to the joint where
+  chains meet, that joint placed at the average, then out again. Joint limits applied at every step (a bone's swing
+  and its twist limited separately).
+- **Learned posing — ProtoRes** ✓ (Unity Labs and Ubisoft La Forge, arXiv 2106.01981; licence read): a network
+  trained on high-quality motion capture builds a whole natural pose from any few effectors (positions, rotations,
+  look-at targets, each with a tolerance); beat FinalIK (a commercial IK tool) on accuracy. **Its code is licensed
+  "for non-commercial academic research purposes only" → out.** The method is published; trained on our own
+  library it could be ours later — ⚠ only once we have enough motion of our own.
+- **Pose Studio's body follow** (§3d): a reach spreads through shoulder and spine while the legs hold; lifting a foot
+  shifts the pelvis to the standing leg — balance by the skeleton's lengths, no momentum.
+- **What it could mean** ⚠: our tool's posing is a solver stack like Unreal's, built from methods that are free to
+  implement (two-bone analytic, FABRIK, position-based full body), with stiffness, limits and preferred angles held
+  per skeleton family as data Joey can edit — the "named settings". IK changes the pose as little as possible
+  (`animation-systems` §5). A learned pose model is a later layer, trained on our own clips.
+
+## 3g. What professional tools give animators (step 3, read 2026-12-12)
+- **Blender 5.3** ✓ (manual, "Editing F-Curves"): besides move/scale/snap, copy/paste (pasted relative to the playhead
+  or a neighbouring key, and **flipped** left↔right), mirror in time or value, decimate (by count or by an error
+  margin), bake, clean — a family of **slider tools** on selected keys, dragged live from −1 to 1: **Breakdown**
+  (an in-between from the two neighbouring keys), **Blend to Neighbor**, **Blend to Default**, **Ease** (S-curve,
+  bend and sharpness), **Blend Offset** (shift a block to meet a neighbour), **Blend to Ease**, **Match Slope**, **Push
+  Pull** (exaggerate or flatten against the straight line), **Shear**, **Scale Average**, **Scale from Neighbor**,
+  **Time Offset** (slide a curve in time, wrapping); smoothing by **Gaussian** or **Butterworth** ("preserves the
+  peaks", may ripple on sudden changes). Pose side: copy/paste pose, **paste flipped**, a pose library, propagate a
+  pose across frames.
+- **Unreal 5.9 Animation Mode** ✓ (docs): **Poses** — saved poses applied whole or by a **blend slider** (0 = keep
+  current, 1 = full pose, the delta between them), mirrored by name pattern and axis; **Tweens** — the same −1…1
+  in-between family; **Snapper** (snap a control to another over a frame range); **Trails** (motion paths);
+  **Pivot** (a temporary pivot to rotate around); space switching and constraints; values shown relative to each
+  control's rest ("zero-point").
+- **Naughty Dog's own tools** ✓ (Uncharted slides, §3a): a pose and hand library (iToons), a **time-warp curve** to
+  retime a whole clip, a visible **arc** of a point's path with its keys editable on it, layers, an FK rig handled
+  like IK.
+- **What it could mean** ⚠: the tool's hand-editing side is this set — dope sheet and curves; the −1…1 slider family
+  on keys and poses; pose library with partial blend and mirror; motion paths editable in the viewport; retiming
+  curve; layers. Every one is a command on data, so the same edit is available to Joey's hand and to the agent
+  (§4 Decided "both worlds").
+
+## 3h. The engine landscape for the tool and the next game (step 4, read 2026-12-12)
+Earlier surveys hold the rest: renderers and shipped browser games `the-enclosure:docs/research/rendering.md` §1; Unreal, Unity and Godot on the
+web `the-enclosure:docs/research/map-building.md` §5; physics libraries `the-enclosure:docs/research/collision-shapes.md` §3. Versions and licences from npm (2026-12-12):
+| Library | Latest | Licence | What it adds for animation |
+| --- | --- | --- | --- |
+| three.js | 0.187.0 (2026-10-30) | MIT | a renderer and mixer; IK (CCD) and the rest as addons or our own code |
+| Babylon.js | 9.39.0 (2026-12-08) | Apache-2.0 | ✓ 9.0 (2026-03): **animation retargeting built in** (name matching, rest-pose compensation, root scaling, ground correction, morph targets) with an interactive tool; ragdoll physics (7.0), Havok physics plugin (`@babylonjs/havok` 1.3.14, MIT), nav mesh, its own editor and inspector |
+| PlayCanvas | 2.24.4 (2026-12-09) | MIT | WebGPU "Beta" at the last check (2026-10-30) |
+| Rapier | 0.21.0 (2026-09-25) | Apache-2.0 | joints with motors, multibody (tree) joints; no ready ragdoll-follow |
+| **Jolt** (`jolt-physics`) | 1.1.2 (2026-11-21) | MIT | ✓ **a ragdoll built in**: skeleton, ragdoll settings, swing-twist joints, and `DriveToPoseUsingKinematics` / `DriveToPoseUsingMotors` (follow an animated pose) — exposed in the JS build (`JoltJS.idl`); deterministic when the same binary runs the same calls in the same order; ~944 KB gzip against Rapier's ~1,645 KB (Nov) |
+| PhysX (`physx-js-webidl`) | 2.9.1 (2026-10-24) | MIT | not read further |
+- **What it could mean** ⚠: none of these locks the tool in if its **core is renderer-free** — poses, curves, IK,
+  layers and commands as plain TypeScript run by tests, the renderer only drawing (as AnimStudio and Pose Studio are
+  built, §3d). Then three.js stays Joey's preference while Babylon's retargeting and Jolt's ragdoll are measured
+  against our own. For physics on top of animation, Jolt fits best on paper (ready drive-to-pose, smaller); physics
+  draws, never decides (`the-enclosure:docs/decisions/tech-stack.md` §Multiplayer). **Not measured:** any of them on a phone.
+
+## 3i. Faces (step 5, read 2026-12-12 — kept short: Joey said facial detail isn't required)
+- **Expressions as named shape sets** ✓ (VRM 1.0 spec, `expressions.md`, an open glTF extension): presets for
+  emotions (happy, angry, sad, relaxed, surprised), lip sync (aa, ih, ou, ee, oh), blink (both, left, right) and gaze,
+  plus custom ones; each a 0–1 value bound to morph targets (or a material colour). Lip sync, blink and gaze are
+  **procedural** (made by the system) and collide with emotions — "`aa` … at the same time as `happy` … the mouth opens
+  too much"; "`sad` and `blink` … eyelids pierce cheeks" — so each expression says whether it **blocks** or **blends**
+  them.
+- **Face capture from a webcam, free** ✓ (MediaPipe Face Landmarker, Google's docs and source, Apache-2.0; the model
+  cards' Apache-2.0 per their bundle (2nd)): 478 face points and **52 expression values** with the names Apple's ARKit
+  uses (browDownLeft, jawOpen, eyeBlinkRight, mouthSmileLeft …), in the browser. Left/Right are the subject's own
+  side; a mirrored selfie image swaps them. Measured error (its model card, as summarised (2nd)): mean deviation 0.199.
+- **Lip sync from recorded speech, free** ✓ (Rhubarb Lip Sync, MIT; "the resulting lip sync data belongs to you
+  alone"): six basic mouth shapes (the Hanna-Barbera set) plus three optional, from English speech recognition or a
+  phonetic mode for other languages; a dialogue text file improves it.
+- **What it could mean** ⚠: if faces come, one named set of shapes per face family (VRM's presets, or the 52 ARKit
+  names for capture), edited in the same tool as the body; Joey's face filmed with MediaPipe could draft
+  expressions as the body's video drafts motion. Not checked: faces by bones instead of shapes, and their cost on a
+  phone.
+
+## 4. What it means ⚠
+- **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
+  points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
+  humans, townsfolk as proportions within it (bone lengths, not a new rig), sharing clips and clothes. A second
+  humanoid class only where proportions leave the retarget's range (a dwarf, a goblin), its clips retargeted by chains.
+  Creatures in **families** — biped, quadruped, bird and winged, serpent and tailed, many-legged — each a template
+  skeleton built from the same blocks (spine, neck, leg, hind leg, arm, wing, tail, tentacle), so a wolf and a bear
+  share clips and a new beast starts from its family. **A boss** is a family template grown and given its own parts
+  (extra arms, a tail weapon, wings) from the same blocks, with its own signature clips on top.
+- **Three layers of motion:** a family's authored library (keyframed in Blender) → procedural on top
+  (feet placed on 3D ground by IK — the volume world has stairs, slopes and cave floors — springs for tails, ears,
+  cloth, look-at, Rosen's physics-first movement) → the gameplay points read from the pose (`the-enclosure:docs/research/hits-from-animation.md`),
+  evaluated in the rules.
+- **Decided:** free and open tools — Blender for rigging and keyframing, no Cascadeur (Joey, 2026-12-12).
+- **Decided — our own animation tool** (Joey, 2026-12-12: "a combination of automated methods plus the method way
+  where I can manipulate and edit details … you would create the base and overall animations and I could go through
+  and do fine edits … when it comes to details you must need human touch and the human eye"). The agent makes the base
+  by automated methods; Joey fine-edits: moves specific points, mirrored where a move is symmetrical and one side alone
+  where it isn't, values held as named settings, variants made per scenario. The same split as the world editor (mass
+  edits automated, details by eye). Existing tools (three.js and others) are researched first, to build on what
+  already works. Nothing designed yet. Like every tool, it takes the same edits from Joey and from the agent (Joey,
+  2026-12-12: "both worlds" — `the-enclosure:docs/design/map-rebuild.md` §Every tool). Before it is built, the core machinery is
+  understood first (Joey: high-end movement "comes out looking bad" when it isn't); then a new project, the knowledge
+  ported over properly.
+- **Not decided:** the art proportions (how realistic), the family list, capture from video (free, commercial-use
+  tools only).
