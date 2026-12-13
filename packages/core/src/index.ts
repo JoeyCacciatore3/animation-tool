@@ -14,4 +14,13 @@ export { IDENTITY, forwardKinematics, skeletonProblems } from "./skeleton.ts";
 export { readGlb, skeletonFromGltf } from "./gltf.ts";
 export type { Joint, Pose, Skeleton, Transform } from "./skeleton.ts";
 export { PROJECT_FORMAT, PROJECT_VERSION, newProject, projectCommands, readProject, readSkeleton } from "./project.ts";
-export type { Project } from "./project.ts";
+export type { Character, Project } from "./project.ts";
+export {
+  PACKAGE_FILE_NAME,
+  PACKAGE_FORMAT,
+  PACKAGE_NAME,
+  PACKAGE_VERSION,
+  catalogueOf,
+  readPackage,
+} from "./character.ts";
+export type { Catalogue, CharacterPackage, Collider, Piece, Spring, SpringSettings } from "./character.ts";

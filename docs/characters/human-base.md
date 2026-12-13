@@ -117,6 +117,20 @@ round it, and the top is the region between its rings, flooded from the chest; n
 Renders: clean neckline and cuffs on all five bodies, at rest and posed; masks still byte-identical. Lash strips
 dropped (Joey, 2026-12-13: "proceed as you recommend") — they read as a heavy black band; blinks still close cleanly.
 
+**Piece 3 — into our tool, in four steps (Joey, 2026-12-13: "Start"):** 3a the character as data, 3b seeing it, 3c
+springs running, 3d the panel. **3a built 2026-12-13.** A **character package** per test body
+(`../../tools/characters/package_human_base.py`, run by `build_human_base_all.sh`; written to
+`~/Desktop/animation-tool-data/packages/human-base-<body>/`): body.glb, each piece's GLB and hide mask, and a
+manifest — the body's file, hash and face shapes (read from its GLB), its colliders in glTF axes, and each piece's slot,
+file, hash, hide mask, test-only flag, joints of its own with their parents, and spring. A piece built for another body
+build is refused; every package is read back by the app's own reader with every file's hash checked
+(`../../tools/characters/check_package.ts`) — both proven to fail on a planted fault. Core (`packages/core/src/character.ts`):
+the manifest reader, checked whole. Project file version 3: a project opens a model or a character; a character keeps
+its package's catalogue (pieces and slots, shapes), what is worn per slot and each shape's weight. Commands
+`character.open`, `piece.wear` (replaces what its slot held), `piece.remove`, `shape.set` (0–1; 0 is rest) — each
+refuses with a reason and changes nothing when it can't apply or would change nothing. Server: packages are read-only —
+a list, a manifest (checked), and only the files a manifest lists.
+
 **Piece 2b built 2026-12-13 — two hairstyles of our own** (`../../tools/characters/build_human_base_hair.py`,
 settings under `hair` in `human_base.json`): `crop`, the head's surface above a hairline made into one closed solid,
 rigid on `head`, thickest on top and tapering to nothing at the rim; `crop_tail`, the crop plus a tapered closed tube

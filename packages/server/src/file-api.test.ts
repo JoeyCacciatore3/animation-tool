@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,6 +95,65 @@ describe("guards", () => {
 
   it("passes anything outside /api on to the page", async () => {
     expect(await call("GET", "/index.html")).toEqual({ status: 404, body: "not the api" });
+  });
+});
+
+/** A package folder "test-body" in the test's data folder, holding exactly `files`. */
+async function writePackage(files: Record<string, string>): Promise<void> {
+  const folder = join(dir, "packages", "test-body");
+  await mkdir(folder, { recursive: true });
+  await Promise.all(Object.entries(files).map(([file, text]) => writeFile(join(folder, file), text)));
+}
+
+describe("packages", () => {
+  const pkg = {
+    format: "animation-tool/character-package",
+    version: 1,
+    name: "test-body",
+    body: { file: "body.glb", sha256: "a".repeat(64), shapes: [] },
+    colliders: [],
+    pieces: [
+      {
+        name: "tee",
+        slot: "top",
+        file: "tee.glb",
+        sha256: "b".repeat(64),
+        hide_mask: "tee-hide.png",
+        test_only: true,
+        joints: [],
+        spring: null,
+      },
+    ],
+  };
+
+  it("lists packages and serves a manifest and the files it lists", async () => {
+    await writePackage({ "package.json": JSON.stringify(pkg), "body.glb": "BODY", "tee-hide.png": "MASK" });
+    expect(JSON.parse((await call("GET", "/api/packages")).body)).toEqual(["test-body"]);
+    expect(JSON.parse((await call("GET", "/api/packages/test-body")).body).pieces[0].hideMask).toBe("tee-hide.png");
+    expect(await call("GET", "/api/packages/test-body/body.glb")).toEqual({ status: 200, body: "BODY" });
+    expect(await call("GET", "/api/packages/test-body/tee-hide.png")).toEqual({ status: 200, body: "MASK" });
+  });
+
+  it("refuses a file in the package folder that the manifest doesn't list, and paths out of it", async () => {
+    await writePackage({ "package.json": JSON.stringify(pkg), "secret.glb": "NO" });
+    expect((await call("GET", "/api/packages/test-body/secret.glb")).status).toBe(404);
+    expect((await call("GET", "/api/packages/test-body/package.json")).status).toBe(404);
+    expect((await call("GET", "/api/packages/test-body/..%2F..%2Fprojects%2Fx.glb")).status).toBe(404);
+    expect((await call("GET", "/api/packages/..%2Fprojects")).status).toBe(400);
+  });
+
+  it("says a listed file is missing, and that a broken manifest is broken", async () => {
+    await writePackage({ "package.json": JSON.stringify(pkg) });
+    const missing = await call("GET", "/api/packages/test-body/tee.glb");
+    expect(missing.status).toBe(404);
+    expect(missing.body).toMatch(/missing its file \\"tee.glb\\"/);
+    await writePackage({ "package.json": JSON.stringify({ ...pkg, version: 9 }) });
+    expect((await call("GET", "/api/packages/test-body")).status).toBe(500);
+  });
+
+  it("has no way to change a package", async () => {
+    await writePackage({ "package.json": JSON.stringify(pkg) });
+    expect((await call("PUT", "/api/packages/test-body/body.glb", change(), "X")).status).toBe(404);
   });
 });
 

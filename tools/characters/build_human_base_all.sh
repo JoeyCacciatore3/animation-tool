@@ -27,3 +27,4 @@ for body in "${bodies[@]}"; do
   blender_run "$body pieces review" "$out/$body/review-pieces.log" "$here/render_human_base.py" -- "$out/$body" $pieces
   echo "$body: $(grep -o 'BUILD OK.*' "$out/$body/build.log" | cut -c1-160)"
 done
+python3 "$here/package_human_base.py" "${bodies[@]}"

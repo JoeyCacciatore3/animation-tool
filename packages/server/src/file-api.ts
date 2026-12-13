@@ -1,5 +1,7 @@
-// The tool's files on this machine: projects (JSON) and models (GLB) in a data folder outside the repository, which is
-// public (docs/development.md §Public). Served to the page as /api/… by the dev server's middleware.
+// The tool's files on this machine: projects (JSON), models (GLB) and character packages (a folder per package: its
+// manifest and the files it lists, written by the build scripts and only read here) in a data folder outside the
+// repository, which is public (docs/development.md §Public). Served to the page as /api/… by the dev server's
+// middleware.
 //
 // A server on 127.0.0.1 is still reachable by other web pages through the browser (skill security, "Local apps on
 // 127.0.0.1"): a page can rebind its own hostname to 127.0.0.1 (DNS rebinding), or send a request across sites. So every
@@ -12,7 +14,7 @@ import { mkdir, open, readFile, readdir, rename, rm, writeFile } from "node:fs/p
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { readProject } from "@anim/core";
+import { PACKAGE_FILE_NAME, PACKAGE_NAME, readPackage, readProject, type CharacterPackage } from "@anim/core";
 
 /** The header every change must carry. */
 export const TOOL_HEADER = "x-animation-tool";
@@ -83,12 +85,36 @@ async function list(folder: string, ending: string, strip: boolean): Promise<str
 
 export type FileApi = (req: IncomingMessage, res: ServerResponse, next: Next) => void;
 
-/** The /api/… handler over `dataDir` (made, with its projects/ and models/ folders, on first use). */
+/** The files a package lists: its body, and each piece with its hide mask. Nothing else in its folder is served. */
+function listedFiles(pkg: CharacterPackage): Set<string> {
+  const files = new Set([pkg.body.file]);
+  for (const piece of pkg.pieces) {
+    files.add(piece.file);
+    if (piece.hideMask) files.add(piece.hideMask);
+  }
+  return files;
+}
+
+const FILE_TYPES: { readonly [ending: string]: string } = { ".glb": "model/gltf-binary", ".png": "image/png" };
+
+/** The /api/… handler over `dataDir` (made, with its projects/, models/ and packages/ folders, on first use). */
 export function createFileApi(dataDir: string): FileApi {
   const root = resolve(dataDir);
   const projects = join(root, "projects");
   const models = join(root, "models");
-  const ready = Promise.all([mkdir(projects, { recursive: true }), mkdir(models, { recursive: true })]);
+  const packages = join(root, "packages");
+  const ready = Promise.all([projects, models, packages].map((folder) => mkdir(folder, { recursive: true })));
+
+  async function manifest(name: string): Promise<CharacterPackage> {
+    if (!PACKAGE_NAME.test(name)) throw new HttpError(400, "a package name is letters, digits, - and _");
+    const text = await readFile(inside(packages, join(name, "package.json")), "utf8").catch(() => null);
+    if (text === null) throw new HttpError(404, `no package "${name}"`);
+    try {
+      return readPackage(JSON.parse(text));
+    } catch (error) {
+      throw new HttpError(500, `package "${name}" is broken: ${error instanceof Error ? error.message : "unreadable"}`);
+    }
+  }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = new URL(req.url ?? "/", "http://local");
@@ -161,6 +187,31 @@ export function createFileApi(dataDir: string): FileApi {
           await rm(temporary, { force: true });
         }
         send(res, 200, { saved: name });
+        return true;
+      }
+    }
+    if (kind === "packages" && method === "GET") {
+      if (name === undefined) {
+        const folders = await readdir(packages, { withFileTypes: true });
+        const names = folders.filter((d) => d.isDirectory() && PACKAGE_NAME.test(d.name)).map((d) => d.name);
+        send(res, 200, names.toSorted());
+        return true;
+      }
+      const pkg = await manifest(name);
+      if (parts.length === 3) {
+        send(res, 200, pkg);
+        return true;
+      }
+      const file = parts[3];
+      if (parts.length === 4 && file !== undefined) {
+        if (!PACKAGE_FILE_NAME.test(file) || !listedFiles(pkg).has(file))
+          throw new HttpError(404, `package "${name}" lists no file "${file}"`);
+        const bytes = await readFile(inside(packages, join(name, file))).catch(() => null);
+        if (bytes === null) throw new HttpError(404, `package "${name}" is missing its file "${file}"`);
+        res.statusCode = 200;
+        res.setHeader("content-type", FILE_TYPES[file.slice(file.lastIndexOf("."))] ?? "application/octet-stream");
+        res.setHeader("x-content-type-options", "nosniff");
+        res.end(bytes);
         return true;
       }
     }

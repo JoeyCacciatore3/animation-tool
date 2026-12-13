@@ -1,25 +1,46 @@
-// The project file: what one session of work holds and saves — the model it animates (a file name in the data
-// folder), that model's skeleton as read when it was opened, and the pose being edited. Plain JSON, versioned, so a
-// later version reads an older file by name rather than by guess. Clips, layers and families arrive with their steps
-// (docs/DESIGN.md §3, §6).
+// The project file: what one session of work holds and saves — what it animates (a model file in the data folder, or
+// a character package: a body and the pieces it can wear), that body's skeleton as read when it was opened, what the
+// character wears and its face shapes, and the pose being edited. Plain JSON, versioned, so a later version reads an
+// older file by name rather than by guess. Clips, layers and families arrive with their steps (docs/DESIGN.md §3, §6).
 import type { CommandSpec, Json } from "@anim/commands";
+import { PACKAGE_NAME, type Catalogue } from "./character.ts";
 import { quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
 import { skeletonProblems, type Joint, type Skeleton, type Transform } from "./skeleton.ts";
 
 export const PROJECT_FORMAT = "animation-tool/project";
-/** 2: each joint carries its model node and the transform of the nodes between it and its parent joint. */
-export const PROJECT_VERSION = 2;
+/** 3: a project may animate a character package (what it wears, its face shapes) instead of a model file. */
+export const PROJECT_VERSION = 3;
+
+/** A character opened from a package: its catalogue, the piece worn in each slot, and each face shape's weight. */
+export type Character = {
+  readonly package: string;
+  readonly catalogue: Catalogue;
+  /** Slot → piece; a slot with nothing worn has no key. */
+  readonly worn: { readonly [slot: string]: string };
+  /** Shape → weight in (0, 1]; a shape at 0 has no key. */
+  readonly shapes: { readonly [shape: string]: number };
+};
 
 export type Project = {
   readonly format: typeof PROJECT_FORMAT;
   readonly version: typeof PROJECT_VERSION;
+  /** A model file — null when nothing is open or a character is. */
   readonly model: string | null;
+  /** A character package — null when nothing is open or a model is. */
+  readonly character: Character | null;
   readonly skeleton: Skeleton | null;
   readonly pose: { readonly rotations: { readonly [joint: string]: Quat } };
 };
 
 export function newProject(): Project {
-  return { format: PROJECT_FORMAT, version: PROJECT_VERSION, model: null, skeleton: null, pose: { rotations: {} } };
+  return {
+    format: PROJECT_FORMAT,
+    version: PROJECT_VERSION,
+    model: null,
+    character: null,
+    skeleton: null,
+    pose: { rotations: {} },
+  };
 }
 
 function isRecord(value: unknown): value is { readonly [key: string]: unknown } {
@@ -76,6 +97,51 @@ export function readSkeleton(value: unknown): Skeleton {
   return skeleton;
 }
 
+function readCatalogue(value: unknown): Catalogue {
+  if (!isRecord(value) || !isRecord(value["pieces"]) || !Array.isArray(value["shapes"]))
+    throw new Error("a character's catalogue needs pieces and shapes");
+  const pieces: { [piece: string]: { slot: string } } = {};
+  for (const [piece, entry] of Object.entries(value["pieces"])) {
+    const slot = isRecord(entry) ? entry["slot"] : undefined;
+    if (!PACKAGE_NAME.test(piece) || typeof slot !== "string" || !PACKAGE_NAME.test(slot))
+      throw new Error(`the catalogue's piece "${piece}" has no slot`);
+    pieces[piece] = { slot };
+  }
+  const shapes = value["shapes"].map((s: unknown) => {
+    if (typeof s !== "string" || !PACKAGE_NAME.test(s)) throw new Error("a catalogue shape is not a name");
+    return s;
+  });
+  if (new Set(shapes).size !== shapes.length) throw new Error("the catalogue names a shape twice");
+  return { pieces, shapes };
+}
+
+function isWeight(value: unknown): value is number {
+  return typeof value === "number" && value > 0 && value <= 1;
+}
+
+function readCharacter(value: unknown): Character {
+  if (!isRecord(value)) throw new Error("the project's character is not an object");
+  const name = value["package"];
+  if (typeof name !== "string" || !PACKAGE_NAME.test(name)) throw new Error("the character names no package");
+  const catalogue = readCatalogue(value["catalogue"]);
+  const worn = value["worn"];
+  const shapes = value["shapes"];
+  if (!isRecord(worn) || !isRecord(shapes)) throw new Error("the character has no worn pieces or shapes");
+  const wornChecked: { [slot: string]: string } = {};
+  for (const [slot, piece] of Object.entries(worn)) {
+    if (typeof piece !== "string" || catalogue.pieces[piece]?.slot !== slot)
+      throw new Error(`the character wears "${String(piece)}" in slot "${slot}", which its catalogue doesn't allow`);
+    wornChecked[slot] = piece;
+  }
+  const shapesChecked: { [shape: string]: number } = {};
+  for (const [shape, weight] of Object.entries(shapes)) {
+    if (!catalogue.shapes.includes(shape) || !isWeight(weight))
+      throw new Error(`the character's shape "${shape}" is not in its catalogue with a weight in (0, 1]`);
+    shapesChecked[shape] = weight;
+  }
+  return { package: name, catalogue, worn: wornChecked, shapes: shapesChecked };
+}
+
 /** A project read from a saved file, checked whole; throws saying what is wrong. */
 export function readProject(value: unknown): Project {
   if (!isRecord(value) || value["format"] !== PROJECT_FORMAT) throw new Error("not an animation-tool project file");
@@ -83,6 +149,8 @@ export function readProject(value: unknown): Project {
     throw new Error(`project version ${String(value["version"])} — this tool reads version ${PROJECT_VERSION}`);
   const model = value["model"];
   if (model !== null && typeof model !== "string") throw new Error("the project's model is not a file name");
+  const character = value["character"] === null ? null : readCharacter(value["character"]);
+  if (model !== null && character !== null) throw new Error("a project opens a model or a character, not both");
   const skeleton = value["skeleton"] === null ? null : readSkeleton(value["skeleton"]);
   const pose = value["pose"];
   if (!isRecord(pose) || !isRecord(pose["rotations"])) throw new Error("the project has no pose");
@@ -94,13 +162,19 @@ export function readProject(value: unknown): Project {
       throw new Error(`the pose names "${joint}", not in the skeleton`);
     rotations[joint] = unit;
   }
-  return { format: PROJECT_FORMAT, version: PROJECT_VERSION, model, skeleton, pose: { rotations } };
+  return { format: PROJECT_FORMAT, version: PROJECT_VERSION, model, character, skeleton, pose: { rotations } };
 }
 
 function currentSkeleton(doc: Json): Skeleton {
   const project = readProject(doc);
   if (!project.skeleton) throw new Error("no model is open");
   return project.skeleton;
+}
+
+function currentCharacter(doc: Json): Character {
+  const character = readProject(doc).character;
+  if (!character) throw new Error("no character is open");
+  return character;
 }
 
 /** The commands that edit a project. Each refuses, changing nothing, when its arguments don't fit the project. */
@@ -113,9 +187,65 @@ export const projectCommands: readonly CommandSpec[] = [
       const skeleton = readSkeleton(args["skeleton"]);
       return [
         { path: ["model"], value: args["model"] },
+        { path: ["character"], value: null },
         { path: ["skeleton"], value: skeleton },
         { path: ["pose"], value: { rotations: {} } },
       ];
+    },
+  },
+  {
+    name: "character.open",
+    summary:
+      "Use a character package (its catalogue and its body's skeleton), wearing nothing, face at rest, pose at rest.",
+    run: (_doc, args) => {
+      if (!isRecord(args)) throw new Error("character.open needs { package, catalogue, skeleton }");
+      const character = readCharacter({ package: args["package"], catalogue: args["catalogue"], worn: {}, shapes: {} });
+      const skeleton = readSkeleton(args["skeleton"]);
+      return [
+        { path: ["model"], value: null },
+        { path: ["character"], value: character },
+        { path: ["skeleton"], value: skeleton },
+        { path: ["pose"], value: { rotations: {} } },
+      ];
+    },
+  },
+  {
+    name: "piece.wear",
+    summary: "Wear a piece of the character's package, replacing whatever its slot held.",
+    run: (doc, args) => {
+      if (!isRecord(args) || typeof args["piece"] !== "string") throw new Error("piece.wear needs { piece }");
+      const piece = args["piece"];
+      const character = currentCharacter(doc);
+      const entry = character.catalogue.pieces[piece];
+      if (!entry) throw new Error(`the package has no piece "${piece}"`);
+      // An edit that changes nothing would still be an undo step: refused instead.
+      if (character.worn[entry.slot] === piece) throw new Error(`"${piece}" is already worn`);
+      return [{ path: ["character", "worn", entry.slot], value: piece }];
+    },
+  },
+  {
+    name: "piece.remove",
+    summary: "Take off whatever is worn in a slot.",
+    run: (doc, args) => {
+      if (!isRecord(args) || typeof args["slot"] !== "string") throw new Error("piece.remove needs { slot }");
+      const slot = args["slot"];
+      if (currentCharacter(doc).worn[slot] === undefined) throw new Error(`nothing is worn in slot "${slot}"`);
+      return [{ path: ["character", "worn", slot], value: undefined }];
+    },
+  },
+  {
+    name: "shape.set",
+    summary: "Set a face shape's weight, 0 to 1 (0 is rest).",
+    run: (doc, args) => {
+      if (!isRecord(args) || typeof args["shape"] !== "string") throw new Error("shape.set needs { shape, weight }");
+      const shape = args["shape"];
+      const weight = args["weight"];
+      const character = currentCharacter(doc);
+      if (!character.catalogue.shapes.includes(shape)) throw new Error(`the character has no shape "${shape}"`);
+      if (typeof weight !== "number" || !(weight >= 0 && weight <= 1))
+        throw new Error("shape.set's weight is not a number from 0 to 1");
+      if ((character.shapes[shape] ?? 0) === weight) throw new Error(`"${shape}" is already at ${weight}`);
+      return [{ path: ["character", "shapes", shape], value: weight === 0 ? undefined : weight }];
     },
   },
   {

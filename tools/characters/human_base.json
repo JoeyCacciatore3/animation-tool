@@ -59,6 +59,7 @@
   "eye_paint_deg": { "iris": 30, "pupil": 12 },
   "eye_paint_note": "Placeholder half-angles from the eye's forward axis, set by looking at renders, not by a source.",
   "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v2",
+  "package_dir": "~/Desktop/animation-tool-data/packages",
   "hair": {
     "note": "Our own hairstyles (build_human_base_hair.py), decided once on the template: the crop is the scalp's own faces above a hairline made into one closed solid on 'head' — thickest on top, tapering to nothing at the rim so the hairline can't show steps; a tail adds a tapered tube on a chain of joints under 'head'. Hairline heights, thickness, taper and the tail's size are design placeholders judged on renders; the back height clears the ears (a lower one put hair on the ear tops, 2026-12-13). Spring settings (VRMC_springBone 1.0 names) are stored for the runtime and tuned when the springs run (piece 3).",
     "clearance_m": 0.001,

@@ -351,7 +351,7 @@ for name, style in HAIR["styles"].items():
         # Joey, 2026-12-13: test fixtures, "not something we can ever approve for actual game quality".
         "test_only": style["test_only"],
         "body_glb_sha256": body_sha,
-        "joints_of_its_own": extra,
+        "joints_of_its_own": [{"name": j, "parent": parents[j]} for j in extra],
         "attach_to": "head" if extra else None,
         "spring": None if not extra else {
             "format": "VRMC_springBone 1.0 joint settings",
