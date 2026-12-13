@@ -63,3 +63,15 @@ time, memory) are in `~/Desktop/animation-tool-data/characters/nate/references/`
   outlines came through as dark lines in the colours and as shallow grooves in the shape (round knobs at elbows and
   knees, a band under the chest); the tee and shorts are fused to the body (fine for a base layer this fitted); units
   are TRELLIS.2's 1-unit cube, not metres; 2.5 M faces raw.
+- **Clean re-draw** (Joey, 2026-12-12: "Proceed as you recommend"; `edit-clean-render.txt` on base v1, seeds 1–3,
+  ~92 s each). It did **not** remove the outlines: close up, jaw, nose, eyelids and knee are still drawn, only thinner
+  and softer; the edit kept the picture's structure, line work included, and desaturated it (tee and shorts mid-grey,
+  skin greyer, floor shading). Seed 1 kept the flattest background (corner spread 1.2–1.5) and cut out cleanly
+  (`~/Desktop/animation-tool-data/characters/nate/references/clean/clean-v1-cutout.png`; the soft outline helps the
+  key where the grey tee is near the background colour).
+- **Clean v1, seed 1** (TRELLIS.2 1024 cascade, 34 s, 2,254,662 faces;
+  `~/Desktop/animation-tool-data/characters/nate/meshes/clean-v1/`). Against base v1 in grey renders: smoother arms
+  and shins, no elbow knobs, no ball in the palms, cleaner profile — **the better source shape**. Both keep knee-cap
+  pads and a band across the chest: forms the picture draws (a tee fold, shaded kneecaps), not ink. The rest goes in
+  the mesh step every image-to-3D shape needs anyway (`blender-game-characters` §4: voxel remesh closed, Taubin
+  smoothing, decimate to budget), where grooves narrower than the voxel size vanish.
