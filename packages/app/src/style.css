@@ -34,6 +34,7 @@ body {
   overflow: hidden;
 }
 
+/* The panel scrolls when its sections outgrow the window (a character, a clip and its layers do on a 900 px one). */
 .panel {
   display: flex;
   flex-direction: column;
@@ -42,6 +43,7 @@ body {
   background: var(--panel);
   border-right: 1px solid var(--border);
   min-height: 0;
+  overflow-y: auto;
 }
 
 h1 {
@@ -50,7 +52,8 @@ h1 {
   font-weight: 600;
 }
 
-h2 {
+h2,
+h3 {
   margin: 0 0 var(--space);
   font-size: 12px;
   font-weight: 600;
@@ -59,15 +62,20 @@ h2 {
   letter-spacing: 0.04em;
 }
 
+/* A part within a section (the clip's layers) stands a little apart from what is above it. */
+h3 {
+  margin-top: var(--space);
+}
+
 section {
   display: flex;
   flex-direction: column;
   gap: var(--space);
 }
 
+/* Takes the panel's spare height, and never gives way below its content: the panel scrolls instead. */
 .grow {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
 
 .row {
@@ -92,6 +100,17 @@ section {
   flex-wrap: wrap;
 }
 
+/* A labelled field inside a row shares the row's width rather than keeping its box's natural width. */
+.row > .row {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* A number field holds a few digits (frames, a weight) and keeps room for them in a row. */
+.row > input[type="number"] {
+  flex: 0 0 5em;
+}
+
 /* A checkbox keeps the browser's own box: the field styling below is for text, numbers and lists. */
 button,
 input:not([type="checkbox"]),
@@ -109,7 +128,9 @@ button:hover:not(:disabled) {
   background: #2e3339;
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled {
   color: var(--muted);
   opacity: 0.6;
 }
@@ -119,13 +140,15 @@ button:disabled {
   outline-offset: 1px;
 }
 
+/* STARTING VALUE: at least eight joints in view (15rem of the 13 px root font = 195 px; 24 px rows), judged by eye;
+   more where the panel has room. The list scrolls within it. */
 .joints {
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-y: auto;
-  min-height: 0;
-  flex: 1;
+  min-height: 15rem;
+  flex: 1 1 0;
   border: 1px solid var(--border);
   border-radius: 4px;
 }
@@ -158,6 +181,16 @@ button:disabled {
 
 .status.error {
   color: var(--danger);
+}
+
+/* What a command refused or reported stays in view at the panel's foot, however far it is scrolled. */
+.status {
+  position: sticky;
+  bottom: calc(var(--space) * -2);
+  margin: 0 calc(var(--space) * -2) calc(var(--space) * -2);
+  padding: var(--space) calc(var(--space) * 2);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
 }
 
 .character {

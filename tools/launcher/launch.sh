@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Opens the animation tool as its own window and stops everything when that window closes: the dev server (Vite with
-# the file API — the only server the tool has) runs in a process group of its own, the window is Chrome in app mode
+# the file API — the only server the tool has) runs in a session of its own, the window is Chrome in app mode
 # with a profile of its own (a separate Chrome process that ends with its last window, apart from Joey's browsing),
-# and when Chrome exits the whole server group is stopped. A second launch while one is open brings its window
+# and when Chrome exits every process in the server's session is stopped. A session, not a process group: pnpm puts
+# each script it runs in a group of its own (measured, pnpm 12), but all stay in the session setsid made. A second launch while one is open brings its window
 # forward instead of starting another. Log: ~/.cache/animation-tool/launcher.log.
 set -u
 
@@ -42,25 +43,29 @@ fi
 say "starting the server in $REPO"
 cd "$REPO" || exit 1
 setsid pnpm dev >>"$LOG" 2>&1 </dev/null &
-SERVER=$! # setsid makes it the leader of its own process group: -$SERVER is every process it starts
+SERVER=$! # setsid makes it the leader of a new session: session $SERVER is every process it starts
 
 stop_server() {
-  kill -0 "$SERVER" 2>/dev/null || return 0
-  say "stopping the server (group $SERVER)"
-  kill -TERM -- "-$SERVER" 2>/dev/null
+  pgrep -s "$SERVER" >/dev/null || return 0
+  say "stopping the server (session $SERVER)"
+  pkill -TERM -s "$SERVER"
   for _ in $(seq $((STOP_GRACE_S * 10))); do
-    kill -0 -- "-$SERVER" 2>/dev/null || break
+    pgrep -s "$SERVER" >/dev/null || break
     sleep 0.1
   done
-  kill -KILL -- "-$SERVER" 2>/dev/null
-  say "server stopped"
+  if pgrep -s "$SERVER" >/dev/null; then
+    pkill -KILL -s "$SERVER"
+    say "server killed after ${STOP_GRACE_S} s"
+  else
+    say "server stopped"
+  fi
 }
 trap stop_server EXIT
 trap 'exit 130' INT TERM HUP
 
 for _ in $(seq $((START_TIMEOUT_S * 10))); do
   curl -s -o /dev/null "$URL" && break
-  if ! kill -0 "$SERVER" 2>/dev/null; then
+  if ! pgrep -s "$SERVER" >/dev/null; then
     tell "The server stopped while starting — see $LOG"
     exit 1
   fi

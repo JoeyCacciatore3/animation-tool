@@ -166,7 +166,9 @@ the manifest reader, checked whole. Project file version 3: a project opens a mo
 its package's catalogue (pieces and slots, shapes), what is worn per slot and each shape's weight. Commands
 `character.open`, `piece.wear` (replaces what its slot held), `piece.remove`, `shape.set` (0–1; 0 is rest) — each
 refuses with a reason and changes nothing when it can't apply or would change nothing. Server: packages are read-only —
-a list, a manifest (checked), and only the files a manifest lists.
+a list, a manifest (checked, then sent as the file has it, for the page reads it with the same reader — fixed
+2026-12-13: it was sent already read, and the page refused every package, so no character was ever drawn), and only
+the files a manifest lists.
 **3b built 2026-12-13 (with a first panel, so Joey can try it).** `../../packages/app/src/dress.ts`: a piece's skinned
 meshes get a skeleton of the body's bones by joint name, keeping their own inverse binds, and its own joints move under
 the body joint the package names; the skin under worn garments is hidden by reading each mask at every triangle's UV

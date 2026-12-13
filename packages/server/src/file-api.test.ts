@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { newProject } from "@anim/core";
+import { newProject, readPackage } from "@anim/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TOOL_HEADER, createFileApi } from "./file-api.ts";
 
@@ -129,7 +129,10 @@ describe("packages", () => {
   it("lists packages and serves a manifest and the files it lists", async () => {
     await writePackage({ "package.json": JSON.stringify(pkg), "body.glb": "BODY", "tee-hide.png": "MASK" });
     expect(JSON.parse((await call("GET", "/api/packages")).body)).toEqual(["test-body"]);
-    expect(JSON.parse((await call("GET", "/api/packages/test-body")).body).pieces[0].hideMask).toBe("tee-hide.png");
+    // The manifest as the file has it, which the page reads with the same reader (it was once sent already read,
+    // and the page refused every package).
+    const served = readPackage(JSON.parse((await call("GET", "/api/packages/test-body")).body));
+    expect(served.pieces[0]?.hideMask).toBe("tee-hide.png");
     expect(await call("GET", "/api/packages/test-body/body.glb")).toEqual({ status: 200, body: "BODY" });
     expect(await call("GET", "/api/packages/test-body/tee-hide.png")).toEqual({ status: 200, body: "MASK" });
   });

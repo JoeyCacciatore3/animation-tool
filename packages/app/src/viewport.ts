@@ -162,7 +162,9 @@ export class Viewport {
       for (const callback of this.#onFrame) callback(seconds);
       this.#orbit.update();
       this.#placeDots();
-      this.#renderer.render(this.#scene, this.#camera);
+      // Until the page has laid the view out it has no size, and drawing into a 0×0 canvas is a WebGL error.
+      const canvas = this.#renderer.domElement;
+      if (canvas.width > 0 && canvas.height > 0) this.#renderer.render(this.#scene, this.#camera);
     });
   }
 

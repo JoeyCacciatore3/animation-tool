@@ -268,6 +268,17 @@ function step(direction: "undo" | "redo"): void {
 function pick(joint: string | null): void {
   viewport.pick(joint);
   draw();
+  revealPicked();
+}
+
+/** Scrolls the joint list — the list only, not the panel — so the picked joint's name is in view. */
+function revealPicked(): void {
+  const item = jointList.querySelector("button.picked");
+  if (!item) return;
+  const list = jointList.getBoundingClientRect();
+  const row = item.getBoundingClientRect();
+  if (row.top < list.top) jointList.scrollTop -= list.top - row.top;
+  else if (row.bottom > list.bottom) jointList.scrollTop += row.bottom - list.bottom;
 }
 
 function resetJoint(): void {

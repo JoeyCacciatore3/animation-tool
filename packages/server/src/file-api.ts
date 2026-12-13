@@ -105,12 +105,15 @@ export function createFileApi(dataDir: string): FileApi {
   const packages = join(root, "packages");
   const ready = Promise.all([projects, models, packages].map((folder) => mkdir(folder, { recursive: true })));
 
-  async function manifest(name: string): Promise<CharacterPackage> {
+  /** A package's manifest, checked: as read (`pkg`) and as the file has it (`file`) — what the page is sent, so the
+   * page reads the one format the build scripts write. */
+  async function manifest(name: string): Promise<{ pkg: CharacterPackage; file: unknown }> {
     if (!PACKAGE_NAME.test(name)) throw new HttpError(400, "a package name is letters, digits, - and _");
     const text = await readFile(inside(packages, join(name, "package.json")), "utf8").catch(() => null);
     if (text === null) throw new HttpError(404, `no package "${name}"`);
     try {
-      return readPackage(JSON.parse(text));
+      const file: unknown = JSON.parse(text);
+      return { pkg: readPackage(file), file };
     } catch (error) {
       throw new HttpError(500, `package "${name}" is broken: ${error instanceof Error ? error.message : "unreadable"}`);
     }
@@ -197,9 +200,9 @@ export function createFileApi(dataDir: string): FileApi {
         send(res, 200, names.toSorted());
         return true;
       }
-      const pkg = await manifest(name);
+      const { pkg, file: manifestFile } = await manifest(name);
       if (parts.length === 3) {
-        send(res, 200, pkg);
+        send(res, 200, manifestFile);
         return true;
       }
       const file = parts[3];

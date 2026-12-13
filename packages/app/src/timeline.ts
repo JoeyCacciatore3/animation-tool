@@ -141,18 +141,18 @@ export class Timeline {
         h("label", { class: "row" }, this.#loop, h("span", {}, "Loops")),
       ),
       h("h3", {}, "Layers"),
+      h("label", { class: "row" }, h("span", {}, "Keys go into"), this.#layerSelect),
       h(
         "div",
         { class: "row" },
-        h("label", { class: "row" }, h("span", {}, "Keys go into"), this.#layerSelect),
         h("label", { class: "row" }, h("span", {}, "Weight"), this.#layerWeight),
+        this.#removeLayer,
       ),
       h(
         "div",
         { class: "row" },
         this.#layerName,
         h("button", { type: "button", click: () => this.addLayer() }, "Add layer"),
-        this.#removeLayer,
       ),
     );
     this.element = h("section", {}, h("h2", {}, "Clip"), this.#withoutClip, this.#withClip);
