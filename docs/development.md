@@ -3,11 +3,12 @@ _Base rules, set before the first line of code (Joey, 2026-12-12: "begin with th
 Carried over from Keepsake Isle, where each was proven (`the-enclosure:docs/development.md`); the versions are read
 again when the workspace is made. Nothing here is built yet._
 
-## The workspace (to make in build step 1)
-- **pnpm workspaces**, packages in `packages/`: `core` (the animation data and math — no DOM, no renderer, no Node
-  built-ins), `commands` (the command list, transactions, undo, saving format, the agent bridge's shape — nothing
-  about animation; the map editor's share, `DESIGN.md` §7), `app` (the page: three.js view and panels), `server` (the
-  local server: files on this machine, the agent bridge).
+## The workspace — built 2026-12-12 (the foundation step)
+- **pnpm workspaces**, packages in `packages/`, named `@anim/*`: `core` (the animation data and math — no DOM, no
+  renderer, no Node built-ins; today the rotation log and exp, `rotation.ts`), `commands` (transactions, undo and
+  redo on plain JSON documents, `history.ts` — nothing about animation; the map editor's share, `DESIGN.md` §7),
+  `app` (the page: three.js view, `pnpm dev` → http://127.0.0.1:5180). `server` (files on this machine, the agent
+  bridge) is added when saving arrives.
 - **No build step between packages:** each points its `exports` at its `.ts` sources; Node runs them (type
   stripping), Vite compiles them for the page.
 - **TypeScript** strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and
@@ -16,10 +17,15 @@ again when the workspace is made. Nothing here is built yet._
   no-downgrade`; dependency install scripts blocked; tools through `pnpm`, never `npx`.
 
 ## The gate — `pnpm check`, in order, stopping at the first failure
-format (oxfmt) · lint (Oxlint, type-aware; every finding stops; the package boundaries — `core` and `commands` may
-not import `three`, the DOM, `app` or `server`) · typecheck (TypeScript) · test (Vitest) · unused (Knip) · docs (a
-living doc naming a file or a section that is gone). A push runs it through `.githooks`; never `--no-verify`; a
-failing check is fixed or brought to Joey. Exit codes read unmasked — no check piped into a commit.
+format (oxfmt) · lint (Oxlint, type-aware, `.oxlintrc.json`; every finding stops; the boundaries — `core` may not
+import `three`, `app`, `server` or Node built-ins, `commands` none of those nor `core`) · typecheck (TypeScript 7)
+· test (Vitest; `tools/lint-reasons.test.ts` — a lint rule switched off says why) · unused (Knip) · docs
+(`tools/doc-refs.ts` — a living doc naming a file or a section that is gone) · build (Vite). A push runs it
+through `.githooks/pre-push`; never `--no-verify`; a failing check is fixed or brought to Joey. Exit codes read
+unmasked — no check piped into a commit. **On GitHub too** (Joey, 2026-12-12: "Run checks on github since there free
+there"): `.github/workflows/check.yml` runs the same gate on every push to `main` and every pull request, actions
+pinned to exact commits. Proven able to fail (2026-12-12): the docs check on a stale path and section, the lint
+boundaries on `three` and `node:` imports in `core` and a `core` import in `commands`.
 
 ## Testing
 The core is proven by tests on data, cheapest first: lint, types, unit tests, then a picture of the thing changed.
@@ -45,8 +51,13 @@ Every command is tested both ways — done, then undone back to the same data. J
   code and no one may reproduce, distribute, or create derivative works" (GitHub docs); GitHub's terms still let its
   users view and fork a public repository. What we take in from others is only what their licences allow.
 - **GitHub Actions are free here:** "Standard GitHub-hosted runners in public repositories" don't draw from the paid
-  allowance (GitHub billing docs). Whether the gate also runs there on each push — **Joey's choice**; until then the
-  gate runs on this machine only.
+  allowance (GitHub billing docs) — so the gate runs there on every push (§The gate).
+
+## Versions (read 2026-12-12)
+Node 22.23.5 · pnpm 12.29.0 · TypeScript 7.0.2 · Oxlint 1.97.0 + oxlint-tsgolint 7.0.2009 · oxfmt 0.82.0 · Knip
+6.55.0 · Vitest 5.1.2 · @types/node 22.20.5 · three 0.187.0 + @types/three 0.187.0 · Vite 8.4.2. GitHub Actions:
+checkout v7.0.1, pnpm/action-setup v6.1.1, setup-node v7.2.0. A version is installed only once 3 days old
+(`pnpm-workspace.yaml`).
 
 ## Commits and pushes
 Housekeeping first — docs true, stale material cleared — then commit; push when a finished piece of work is

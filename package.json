@@ -1,0 +1,31 @@
+{
+  "name": "animation-tool",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
+    "test": "vitest run",
+    "unused": "knip",
+    "check-docs": "node tools/doc-refs.ts",
+    "dev": "pnpm --filter @anim/app dev",
+    "build": "pnpm --filter @anim/app build",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm unused && pnpm check-docs && pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "knip": "6.55.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

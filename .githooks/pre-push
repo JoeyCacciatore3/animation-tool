@@ -1,0 +1,3 @@
+#!/bin/sh
+# The gate runs before every push (docs/development.md §The gate); a failing check stops the push.
+exec pnpm check

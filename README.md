@@ -1,17 +1,20 @@
 # animation-tool (working name)
 
 Our own tool for rigging and animating characters and creatures, for any game we make. **Status: research done,
-design in draft (`docs/DESIGN.md`), nothing built.**
+design in draft (`docs/DESIGN.md`); the foundation built (2026-12-12) — workspace, the full check, undo/redo history,
+rotation math, an empty 3D page.** Run it: `pnpm install`, then `pnpm dev` → http://127.0.0.1:5180. Check
+everything: `pnpm check`.
 
-| File | Holds |
-| --- | --- |
-| `docs/research.md` | everything read so far, with sources: skeleton families, how studios make lifelike motion, capture, existing tools, posing, editing tools, engines, faces |
-| `docs/DESIGN.md` | the proposed design — a draft until Joey approves it; its §7 holds his answers |
-| `docs/development.md` | how the code will be built, checked and committed; what a public repository means |
-| skill `animation-systems` | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project |
-| `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only |
+| File                            | Holds                                                                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/research.md`              | everything read so far, with sources: skeleton families, how studios make lifelike motion, capture, existing tools, posing, editing tools, engines, faces |
+| `docs/DESIGN.md`                | the proposed design — a draft until Joey approves it; its §7 holds his answers                                                                            |
+| `docs/development.md`           | how the code will be built, checked and committed; what a public repository means                                                                         |
+| skill `animation-systems`       | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project                                  |
+| `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only                                                                                                   |
 
 ## Decided (Joey, 2026-12-12)
+
 - **Our own library:** "creating our own unique animations and rigging so we can truly create our full own library and
   update areas as needed" — every clip made by us; borrowed clip libraries are what it replaces.
 - **Our own tool, both worlds:** "a combination of automated methods plus the method way where I can manipulate and
@@ -28,5 +31,6 @@ design in draft (`docs/DESIGN.md`), nothing built.**
 - **All rights kept, no licence:** a portfolio piece, shared only when paid (`docs/development.md` §Public).
 
 ---
+
 Copyright © 2026 Joey. All rights reserved. This repository is public to view; no licence is granted to copy,
 modify or distribute any part of it.

@@ -1,0 +1,75 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "ignorePatterns": ["docs/**"],
+  "rules": {
+    "import/no-cycle": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "eslint/accessor-pairs": "error",
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect*"] }],
+    "eslint/no-unused-vars": ["error", { "ignoreRestSiblings": true, "argsIgnorePattern": "^_" }]
+  },
+  "overrides": [
+    {
+      "files": ["packages/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["three", "three/*", "@anim/app", "@anim/app/*", "@anim/server", "@anim/server/*"],
+                "message": "core is data and math only: no renderer, no page, no server (docs/development.md)."
+              },
+              {
+                "group": ["node:*"],
+                "message": "core runs in the page too: no Node built-ins (docs/development.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/commands/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "three",
+                  "three/*",
+                  "@anim/core",
+                  "@anim/core/*",
+                  "@anim/app",
+                  "@anim/app/*",
+                  "@anim/server",
+                  "@anim/server/*"
+                ],
+                "message": "commands knows nothing about animation, the page or the server — the map editor shares it (docs/DESIGN.md §7)."
+              },
+              {
+                "group": ["node:*"],
+                "message": "commands runs in the page too: no Node built-ins (docs/development.md)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+
+# Supply chain (docs/development.md §The workspace): install a version only once it is 3 days old (malicious releases
+# are usually pulled within hours), and fail if a package's publishing trust drops from one release to the next.
+# Dependency install scripts stay blocked (pnpm's default); allow one only by name, with a reason.
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Checked for Keepsake Isle 2026-10-31: every undici-types release is by its maintainer (matteo.collina); provenance
+  # stopped at 6.19.3 (mid-2024), so 6.21.0 (required by @types/node 22) reads as a downgrade. Not a takeover.
+  - undici-types@6.21.0

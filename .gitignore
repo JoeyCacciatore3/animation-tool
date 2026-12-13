@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Vitest's report output (a reporter with no output file of its own writes here).
+.vitest/
