@@ -1,10 +1,12 @@
 """Build the human base (rough first build, docs/characters/human-base.md §7) from MakeHuman's hm08 data (CC0).
 
-Headless Blender:
-  blender --background --factory-startup --python-exit-code 1 --python build_human_base.py -- human_base.json
+Headless Blender, once per test body (one fresh Blender per file):
+  blender --background --factory-startup --python-exit-code 1 --python build_human_base.py -- human_base.json BODY
 
-Writes human-base.blend, human-base.glb and build.json (metrics) to the config's output_dir, then reads the GLB back
-and checks it. Any failed check stops the build with "FAILED: ...".
+The base defines no subject (docs/characters/human-base.md); BODY names one of the config's test_bodies, whose
+MakeHuman macro settings reshape hm08 before anything is placed on it. Writes human-base.blend, human-base.glb and
+build.json (metrics) to output_dir/BODY, then reads the GLB back and checks it. Any failed check stops the build with
+"FAILED: ...".
 """
 
 import gzip
@@ -27,10 +29,13 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 ARGV = sys.argv[sys.argv.index("--") + 1 :]
 CONFIG_PATH = Path(ARGV[0]).resolve()
 CFG = json.loads(CONFIG_PATH.read_text())
+BODY = ARGV[1]
+if BODY not in CFG["test_bodies"]:
+    fail(f"unknown test body {BODY!r}; the config has {sorted(CFG['test_bodies'])}")
 DATA = Path(CFG["source"]["mpfb_data"]).expanduser()
-OUT = Path(CFG["output_dir"]).expanduser()
+OUT = Path(CFG["output_dir"]).expanduser() / BODY
 OUT.mkdir(parents=True, exist_ok=True)
-metrics: dict = {"config": str(CONFIG_PATH), "mpfb_commit": CFG["source"]["mpfb_commit"]}
+metrics: dict = {"config": str(CONFIG_PATH), "mpfb_commit": CFG["source"]["mpfb_commit"], "body": BODY}
 
 # --- hm08, read by our own parser: weights and targets address hm08's vertex indices, which an importer may reorder.
 verts: list[tuple[float, float, float]] = []
@@ -58,6 +63,78 @@ for line in (DATA / "3dobjs/base.obj").read_text().splitlines():
 vertex_groups = json.loads((DATA / "mesh_metadata/basemesh_vertex_groups.json").read_text())
 
 
+def read_target(path: Path) -> list[tuple[int, float, float, float]]:
+    """A MakeHuman target: lines "index dx dy dz" in base.obj's own axes (MPFB docs target.md)."""
+    out = []
+    with gzip.open(path, "rt") as f:
+        for line in f:
+            p = line.strip().split(" ")
+            if len(p) >= 4 and not p[0].startswith(("#", '"')):
+                out.append((int(p[0]), float(p[1]), float(p[2]), float(p[3])))
+    return out
+
+
+# --- The body's shape: MakeHuman's macro targets, blended by our own implementation of the rule read in MPFB's
+# targetservice.py (each macro interpolated between its named ends; a target's weight is the product of its
+# components' weights; weights at or under the cutoff dropped). Breast targets are weighted by the female share,
+# which MPFB leaves out (its own comment).
+MACRO = json.loads((DATA / CFG["source"]["macro"]).read_text())["macrotargets"]
+body_settings = CFG["test_bodies"][BODY]
+macro = None if body_settings is None else {**CFG["macro_defaults"], **body_settings}
+
+
+def macro_components(name: str, value: float) -> list[tuple[str, float]]:
+    out = []
+    for part in MACRO[name]["parts"]:
+        if part["lowest"] < value < part["highest"]:
+            t = (value - part["lowest"]) / (part["highest"] - part["lowest"])
+            if part["low"]:
+                out.append((part["low"], 1 - t))
+            if part["high"]:
+                out.append((part["high"], t))
+    return out
+
+
+def macro_stack(m: dict) -> list[tuple[str, float]]:
+    c = {k: macro_components(k, m[k]) for k in MACRO}
+    stack = []
+    for race, rw in sorted(m["race"].items()):
+        for a, aw in c["age"]:
+            for g, gw in c["gender"]:
+                stack.append((f"macrodetails/{race}-{g}-{a}", rw * gw * aw))
+    for g, gw in c["gender"]:
+        for a, aw in c["age"]:
+            for mu, mw in c["muscle"]:
+                for w, ww in c["weight"]:
+                    base = gw * aw * mw * ww
+                    stack.append((f"macrodetails/universal-{g}-{a}-{mu}-{w}", base))
+                    for h, hw in c["height"]:
+                        stack.append((f"macrodetails/height/{g}-{a}-{mu}-{w}-{h}", base * hw))
+                    for p, pw in c["proportions"]:
+                        stack.append((f"macrodetails/proportions/{g}-{a}-{mu}-{w}-{p}", base * pw))
+                    if g == "female":
+                        for cu, cw in c["cupsize"]:
+                            for fi, fw in c["firmness"]:
+                                if (cu, fi) != ("averagecup", "averagefirmness"):  # MPFB: no such target
+                                    stack.append((f"breast/{g}-{a}-{mu}-{w}-{cu}-{fi}", base * cw * fw))
+    return [(n, w) for n, w in stack if w > CFG["macro_cutoff"]]
+
+
+stack = macro_stack(macro) if macro else []
+shaped = [list(v) for v in verts]
+for name, w in stack:
+    path = DATA / "targets" / f"{name}.target.gz"
+    if not path.exists():
+        fail(f"macro target {name} not in the data")
+    for i, dx, dy, dz in read_target(path):
+        shaped[i][0] += w * dx
+        shaped[i][1] += w * dy
+        shaped[i][2] += w * dz
+verts = [tuple(v) for v in shaped]
+metrics["macro"] = macro
+metrics["macro_stack"] = [[n, round(w, 4)] for n, w in stack]
+
+
 def group_indices(name: str) -> list[int]:
     return [i for a, b in vertex_groups[name] for i in range(a, b + 1)]
 
@@ -68,13 +145,12 @@ def mean_mh(indices: list[int]) -> tuple[float, float, float]:
 
 
 # --- Units and axes. hm08 is Y-up, facing +Z, its left on +X, in decimetres. Blender: Z-up, facing -Y, left on +X,
-# metres, feet on the ground (the joint-ground cube) at Z = 0, scaled uniformly to the configured height.
+# metres (unit_scale_m), the joint-ground cube at Z = 0. No height is chosen: it comes from the body's shape.
 ground_y = mean_mh(group_indices("joint-ground"))[1]
 body_indices = group_indices("body")
-height_units = max(verts[i][1] for i in body_indices) - ground_y
-SCALE = CFG["height_m"] / height_units
-metrics["hm08_height_units"] = round(height_units, 4)
-metrics["scale"] = round(SCALE, 6)
+SCALE = CFG["unit_scale_m"]
+metrics["height_m"] = round((max(verts[i][1] for i in body_indices) - ground_y) * SCALE, 4)
+metrics["lowest_point_m"] = round((min(verts[i][1] for i in body_indices) - ground_y) * SCALE, 4)
 
 
 def to_blender(p) -> Vector:
@@ -168,22 +244,21 @@ for poly, (g, vi, _) in zip(mesh.polygons, kept):
     counts[zone] = counts.get(zone, 0) + 1
 metrics["faces_per_zone"] = dict(sorted(counts.items()))
 
-# --- Face shapes: hm08 expression units (offsets "index dx dy dz" in its own axes, MPFB docs target.md).
+# --- Face shapes: hm08 expression units, which come per face type (african, asian, caucasian); blended by the body's
+# own race mix, normalised, so no face type is chosen for the base (the template body uses the defaults' mix).
 obj.shape_key_add(name="Basis", from_mix=False)
 units = DATA / CFG["source"]["expression_units"]
+race_mix = (macro or CFG["macro_defaults"])["race"]
+race_total = sum(race_mix.values())
 metrics["shapes"] = {}
 for shape, targets in CFG["shapes"].items():
     key = obj.shape_key_add(name=shape, from_mix=False)
     moved: set[int] = set()
     for target in targets:
-        with gzip.open(units / f"{target}.target.gz", "rt") as f:
-            for line in f:
-                p = line.strip().split(" ")
-                if len(p) < 4 or line.startswith("#"):
-                    continue
-                i = int(p[0])
+        for race, rw in sorted(race_mix.items()):
+            for i, dx, dy, dz in read_target(units / race / f"{target}.target.gz"):
                 if i in vmap:
-                    key.data[vmap[i]].co += offset_to_blender((float(p[1]), float(p[2]), float(p[3])))
+                    key.data[vmap[i]].co += offset_to_blender((dx, dy, dz)) * (rw / race_total)
                     moved.add(i)
     key.value = 0.0
     metrics["shapes"][shape] = len(moved)

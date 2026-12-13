@@ -1,7 +1,7 @@
 """Build our own tops for the human base from the body's surface (docs/characters/human-base.md §6–§7, piece 2a).
 
-Headless Blender, after build_human_base.py:
-  blender --background --factory-startup --python-exit-code 1 --python build_human_base_pieces.py -- human_base.json
+Headless Blender, after build_human_base.py for the same test body:
+  blender --background --factory-startup --python-exit-code 1 --python build_human_base_pieces.py -- human_base.json BODY
 
 Each top is the body's surface where the garment goes, lifted off the skin by the clearance along the body's normals;
 its hem, cuffs and neck are the sheet's open edges. It copies the body's weights vertex for vertex, so it bends exactly
@@ -25,19 +25,34 @@ def fail(message: str) -> None:
     raise SystemExit(f"FAILED: {message}")
 
 
-CFG = json.loads(Path(sys.argv[sys.argv.index("--") + 1 :][0]).resolve().read_text())
-OUT = Path(CFG["output_dir"]).expanduser()
+ARGV = sys.argv[sys.argv.index("--") + 1 :]
+CFG = json.loads(Path(ARGV[0]).resolve().read_text())
+if ARGV[1] not in CFG["test_bodies"]:
+    fail(f"unknown test body {ARGV[1]!r}")
+OUT = Path(CFG["output_dir"]).expanduser() / ARGV[1]
+TEMPLATE = Path(CFG["output_dir"]).expanduser() / "template" / "human-base.blend"
 TOPS = CFG["tops"]
-bpy.ops.wm.open_mainfile(filepath=str(OUT / "human-base.blend"))
-body = bpy.data.objects["human_base"]
-arm = bpy.data.objects["skeleton"]
-mesh = body.data
-skin = mesh.materials.find("skin")
-body_faces = [p.index for p in mesh.polygons if p.material_index == skin]
-group_names = [g.name for g in body.vertex_groups]
-uv_layer = mesh.uv_layers["UVMap"].data
+
+
+def load(path: Path):
+    """Open a build; bind the names the rules below read."""
+    global body, arm, mesh, body_faces, group_names, uv_layer
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    body = bpy.data.objects["human_base"]
+    arm = bpy.data.objects["skeleton"]
+    mesh = body.data
+    skin = mesh.materials.find("skin")
+    body_faces = [p.index for p in mesh.polygons if p.material_index == skin]
+    group_names = [g.name for g in body.vertex_groups]
+    uv_layer = mesh.uv_layers["UVMap"].data
+
+
+if not TEMPLATE.exists():
+    fail(f"the template body is not built yet ({TEMPLATE}): garments are decided on it")
+load(TEMPLATE)
 
 ARM = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
+ARM_CHAIN = ("upperarm", "lowerarm", "hand")  # shoulder to wrist; fingers count as hand
 HEAD = ("neck", "head")
 
 
@@ -65,8 +80,46 @@ def along(bone: str, point) -> float:
     return (point - b.head_local).dot(axis) / axis.length_squared
 
 
-face_bone = {f: dominant(mesh.polygons[f]) for f in body_faces}
-pelvis_z = arm.data.bones["pelvis"].head_local.z
+def select(spec: dict) -> tuple[list[int], list[int]]:
+    """The faces a top covers and the body faces it hides, by its rule on the open build's shape."""
+    face_bone = {f: dominant(mesh.polygons[f]) for f in body_faces}
+    hem_z = arm.data.bones["pelvis"].head_local.z + spec["hem_above_pelvis_m"]
+    chosen = []
+    for f in body_faces:
+        bone = face_bone[f]
+        centre = mesh.polygons[f].center
+        if part(bone) == "arm":
+            base = bone[:-2]
+            seg = ARM_CHAIN.index(base) if base in ARM_CHAIN else len(ARM_CHAIN)
+            cuff = ARM_CHAIN.index(spec["cuff"]["bone"])
+            keep = seg < cuff or (seg == cuff and along(bone, centre) <= spec["cuff"]["at"])
+        else:
+            # Torso, legs and neck between the hem and a plane across the neck bone: planes follow hm08's rings, where
+            # "the bone that weighs most" zigzags (seen on the first renders, 2026-12-13).
+            keep = centre.z >= hem_z and along("neck_01", centre) <= spec["neck"]
+        if keep:
+            chosen.append(f)
+    # Hidden: covered faces whose every corner is at least the margin from the top's open edges.
+    edge_uses: dict[tuple[int, int], int] = {}
+    for f in chosen:
+        vs = mesh.polygons[f].vertices
+        for k in range(len(vs)):
+            e = (min(vs[k], vs[k - 1]), max(vs[k], vs[k - 1]))
+            edge_uses[e] = edge_uses.get(e, 0) + 1
+    rim = np.array([mesh.vertices[v].co for v in sorted({v for e, n in edge_uses.items() if n == 1 for v in e})])
+    covered = {v for f in chosen for v in mesh.polygons[f].vertices}
+    far = {v: np.sqrt(((rim - np.array(mesh.vertices[v].co)) ** 2).sum(1)).min() >= TOPS["hide_margin_m"] for v in covered}
+    return chosen, [f for f in chosen if all(far[v] for v in mesh.polygons[f].vertices)]
+
+
+# Which faces a top covers is base data on the shared topology: decided once on the template's shape, so every body
+# gets the same garment edges and the same hide mask. Cut per body, the planes crossed the reshaped bodies' rings and
+# left ragged necklines and cuffs (heavy and male test bodies, 2026-12-13).
+selection = {name: select(spec) for name, spec in TOPS["pieces"].items()}
+template_topology = [tuple(p.vertices) for p in mesh.polygons]
+load(OUT / "human-base.blend")
+if [tuple(p.vertices) for p in mesh.polygons] != template_topology:
+    fail("this body's faces differ from the template's: garments decided on the template would not fit it")
 body_glb = (OUT / "human-base.glb").read_bytes()
 
 
@@ -89,21 +142,7 @@ body_joints, body_ibm = skin_of(body_glb)
 metrics: dict = {"body_glb_sha256": hashlib.sha256(body_glb).hexdigest()}
 
 for name, spec in TOPS["pieces"].items():
-    hem_z = pelvis_z + spec["hem_above_pelvis_m"]
-    chosen = []
-    for f in body_faces:
-        bone = face_bone[f]
-        centre = mesh.polygons[f].center
-        kind = part(bone)
-        if kind == "arm":
-            base = bone[:-2]
-            keep = base in spec["arm"] and along(bone, centre) <= spec["arm"][base]
-        else:
-            # Torso, legs and neck between the hem and a plane across the neck bone: planes follow hm08's rings, where
-            # "the bone that weighs most" zigzags (seen on the first renders, 2026-12-13).
-            keep = centre.z >= hem_z and along("neck_01", centre) <= spec["neck"]
-        if keep:
-            chosen.append(f)
+    chosen, hidden = selection[name]
 
     # The sheet: chosen faces, lifted by the clearance along the body's rest normals; weights and UVs copied.
     vmap: dict[int, int] = {}
@@ -157,30 +196,26 @@ for name, spec in TOPS["pieces"].items():
                 continue
             seen.add(face.index)
             stack.extend(other for e in face.edges for other in e.link_faces)
-    loops, used = 0, set()
+    loops, used, openings = 0, set(), []
     for e in boundary:
         if e.index in used:
             continue
         loops += 1
-        stack = [e]
+        stack, members = [e], []
         while stack:
             edge = stack.pop()
             if edge.index in used:
                 continue
             used.add(edge.index)
+            members.append(edge)
             stack.extend(o for v in edge.verts for o in v.link_edges if o.is_boundary)
-    rim = sorted({v.index for e in boundary for v in e.verts})
+        pts = [v.co for edge in members for v in edge.verts]
+        c = sum(pts, pts[0] * 0) / len(pts)
+        openings.append(f"{len(members)} edges at ({c.x:+.3f}, {c.y:+.3f}, {c.z:.3f})")
     bm.free()
     if pieces != 1 or loops != 4:
-        fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and 4 (waist, neck, two arms)")
+        fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and 4 (waist, neck, two arms): {openings}")
 
-    # Hidden body faces: covered, and every corner at least the margin from the garment's openings.
-    inverse = {new: old for old, new in vmap.items()}
-    rim_xyz = np.array([mesh.vertices[inverse[i]].co for i in rim])
-    far = {}
-    for v in vmap:
-        far[v] = np.sqrt(((rim_xyz - np.array(mesh.vertices[v].co)) ** 2).sum(1)).min() >= TOPS["hide_margin_m"]
-    hidden = [f for f in chosen if all(far[v] for v in mesh.polygons[f].vertices)]
     attr = mesh.attributes.new(f"hide_{name}", "BOOLEAN", "FACE")
     for f in hidden:
         attr.data[f].value = True

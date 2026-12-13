@@ -99,6 +99,21 @@ macro targets), and built piece 2a on it. Piece 1 and 2a are rebuilt on a define
 (§2). Also open: the lash strips, flat dark, read as a heavy black band; the eyeballs' 70 faces make the
 painted iris coarse; the mouth's inside is skin-coloured (hm08 marks no mouth group — colour zones in §8).
 
+**Rebuilt as rough-v2 on five test bodies, 2026-12-13** (Joey: "Proceed as you recommend" — option b): the template's
+own shape, male, female, heavy (max weight and muscle) and thin (min weight and muscle) — test cases, not characters;
+`human_base.json` `test_bodies`; all five built and reviewed by `../../tools/characters/build_human_base_all.sh`, output
+in `~/Desktop/animation-tool-data/characters/human-base/rough-v2/`. The base now carries no subject value: no height
+(hm08's units are decimetres, scale 0.1), MakeHuman's default macro values under each body's overrides, face shapes
+blended over the three face types by the body's own mix. Every gate passes on all five; feet within 1.5 mm of the
+ground; heights 1.59 (female) to 1.73 m (male). Found and fixed on the way: weight alone at average muscle moves a vertex
+at most 3 cm — heavy and thin looked alike, so they take muscle too (up to 9 cm); on the heavy body the long sleeve had
+holes at both elbows (a cut per arm bone) — now every bone before the cuff bone is covered whole; necklines and cuffs
+went ragged on reshaped bodies (planes recomputed per shape) — **which faces a garment covers is now base data, decided
+once on the template**: every body gets the same garment faces and a byte-identical hide mask (checked), and a body
+whose faces differ from the template's is refused. **Open:** the long sleeve's neckline has a stepped notch at the side
+of the neck on every body, at rest too — a cutting plane crosses hm08's rings at a slant; garment edges should follow
+the mesh's own edge rings (next).
+
 **Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
 `../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
 surface where it goes — arm faces up to the cuff by a plane across the bone, everything else between a level hem and a

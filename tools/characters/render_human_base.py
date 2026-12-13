@@ -103,6 +103,7 @@ if PIECES:
         bpy.context.view_layer.update()
         for view in ("front", "three-quarter", "back"):
             shoot(f"{piece}-rest-{view}", VIEWS[view], height / 2, full)
+        shoot(f"{piece}-rest-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
         test_pose()
         for view in ("front", "three-quarter", "back"):
             shoot(f"{piece}-pose-{view}", VIEWS[view], height / 2, full)

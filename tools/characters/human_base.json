@@ -1,15 +1,37 @@
 {
-  "description": "The human base, rough first build (docs/characters/human-base.md §7). Read by build_human_base.py.",
+  "description": "The human base, rough first build (docs/characters/human-base.md §7): a core rigging system that defines no subject, built on each test body below. Read by build_human_base.py and build_human_base_pieces.py.",
   "source": {
     "mpfb_data": "~/ai-tools/downloads/mpfb2-src/repo/src/mpfb/data",
     "mpfb_commit": "0bf1118c5918b60c6f86c7ad7f05fa3cf1012613",
     "licence": "CC0 1.0 (MPFB LICENSE.md, base.obj header) — read 2026-12-13",
     "rig": "rigs/standard/rig.game_engine.json",
     "weights": "rigs/standard/weights.game_engine.json",
-    "expression_units": "targets/expression/units/caucasian"
+    "expression_units": "targets/expression/units",
+    "macro": "targets/macrodetails/macro.json"
   },
-  "height_m": 1.78,
-  "height_note": "Rough build: hm08 scaled uniformly to Nate's height; his own shape comes in human-base.md §8.",
+  "unit_scale_m": 0.1,
+  "unit_scale_note": "hm08's units are decimetres: MPFB's rig default positions are the joint cubes at scale 0.1 (checked 2026-12-13). No height is chosen; a body's height comes from its own settings.",
+  "macro_defaults": {
+    "gender": 0.5,
+    "age": 0.5,
+    "muscle": 0.5,
+    "weight": 0.5,
+    "proportions": 0.5,
+    "height": 0.5,
+    "cupsize": 0.5,
+    "firmness": 0.5,
+    "race": { "asian": 0.33, "caucasian": 0.33, "african": 0.33 }
+  },
+  "macro_defaults_note": "MakeHuman's own defaults (MPFB targetservice.get_default_macro_info_dict). Weights under the cutoff are dropped, as MPFB does.",
+  "macro_cutoff": 0.01,
+  "test_bodies": {
+    "template": null,
+    "male": { "gender": 1.0 },
+    "female": { "gender": 0.0 },
+    "heavy": { "weight": 1.0, "muscle": 1.0 },
+    "thin": { "weight": 0.0, "muscle": 0.0 }
+  },
+  "test_bodies_note": "Test cases, not characters (Joey, 2026-12-13: the base defines no subject): contrasting shapes on which every check must pass. null = base.obj untargeted; otherwise overrides of macro_defaults. Heavy and thin take both weight and muscle to their ends: weight alone at average muscle moves a vertex at most 3 cm (measured 2026-12-13), too little to test anything; with muscle, up to 9 cm. Face shapes blend the expression units' race variants by the body's own race mix (the template uses the defaults' mix).",
   "pieces": {
     "body": "skin",
     "helper-l-eye": "eye",
@@ -37,12 +59,12 @@
     "tongue": [0.75, 0.33, 0.33],
     "lashes": [0.08, 0.06, 0.05]
   },
-  "colours_note": "Placeholders for the rough build; real colour zones come with UVs and textures (human-base.md §8).",
+  "colours_note": "Stand-ins for the base's review renders only; characters get high-quality textures (Joey, 2026-12-13; human-base.md §8).",
   "eye_paint_deg": { "iris": 30, "pupil": 12 },
   "eye_paint_note": "Placeholder half-angles from the eye's forward axis, set by looking at renders, not by a source.",
-  "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v1",
+  "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v2",
   "tops": {
-    "note": "Our own tops, made from the body's surface where the garment goes (build_human_base_pieces.py): each body face belongs to the body part that weighs on it most; arm faces are kept up to the cuff (fraction along the bone), all others between the hem (height relative to the pelvis joint) and the neckline (fraction along neck_01). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Hem and cuff places are design placeholders, judged on renders. Clearance 3 mm: garment CAD's default skin offset (skill blender-game-characters, garments reference §1). Hide margin 2 cm back from every opening: same reference §3.",
+    "note": "Our own tops, made from the body's surface where the garment goes (build_human_base_pieces.py): each body face belongs to the body part that weighs on it most; arm faces of bones before the cuff bone are kept whole, the cuff bone's up to a plane at a fraction along it (a cut per bone left holes at the elbow of the heaviest test body, 2026-12-13), all others between the hem (height relative to the pelvis joint) and the neckline (fraction along neck_01). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Hem and cuff places are design placeholders, judged on renders. Clearance 3 mm: garment CAD's default skin offset (skill blender-game-characters, garments reference §1). Hide margin 2 cm back from every opening: same reference §3.",
     "clearance_m": 0.003,
     "hide_margin_m": 0.02,
     "mask_size": 2048,
@@ -51,13 +73,13 @@
         "colour_srgb": [0.78, 0.7, 0.55],
         "hem_above_pelvis_m": 0.06,
         "neck": 0.15,
-        "arm": { "upperarm": 0.45 }
+        "cuff": { "bone": "upperarm", "at": 0.45 }
       },
       "long_sleeve": {
         "colour_srgb": [0.25, 0.26, 0.28],
         "hem_above_pelvis_m": 0.06,
         "neck": 0.3,
-        "arm": { "upperarm": 1.0, "lowerarm": 0.92 }
+        "cuff": { "bone": "lowerarm", "at": 0.92 }
       }
     }
   }
