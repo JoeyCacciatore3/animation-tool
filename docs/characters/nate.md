@@ -1,4 +1,8 @@
-# Nate — the first character, and the human base template
+# Nate — a first character, built later on the human base
+_Not the base (Joey, 2026-12-13): the human base is a core rigging system that defines no subject
+(`human-base.md`); Nate is one character built on it once it is done. His height, age and looks below are his, not
+the base's._
+
 _Design chosen by Nate, the agent, given the brief (Joey, 2026-12-12): "create your own persona … a humanoid … follow
 all of our standards … this is up to you fully … try to do things that can be influential for future designs." Built a
 step at a time (§How), each shown to Joey. **Revised by Joey (2026-12-12), on the front drafts:** the towel and the
@@ -19,13 +23,12 @@ small, honest details.
 **Look:** short dark hair with a loose fringe; an open charcoal work jacket, sleeves pushed to the forearm, over a
 fitted sand shirt; dark work trousers; boots; bare hands. **Normal human proportions; the hard areas simple** (Joey,
 2026-12-13: "highly detailed work often appears odd and looks strange when it comes to certain areas such as hair and
-eyes"). **Built on the hm08 base topology** (`../research.md` §3l), shaped into Nate. Stylised, not photoreal — simple forms, 2–3 tones per colour
-zone — so he reads under a lit or a toon look alike. No logos; nothing borrowed.
+eyes"). **Built on the hm08 base topology** (`../research.md` §3l), shaped into Nate. Textured at high quality, not flat colours (Joey,
+2026-12-13). No logos; nothing borrowed.
 
 ## What he teaches the tool (why each choice)
-1. **The human base template.** Standard adult proportions (about 1.78 m, about 7.5 heads). His body, skeleton, UV
-   layout and weights become the human base family: later humanoids are wraps of his template, not new rigs
-   (`blender-game-characters` §1 skeleton families, §2 proportion classes).
+1. **A character on the human base.** Standard adult proportions (about 1.78 m, about 7.5 heads) — his settings on
+   the base's skeleton, weights and UVs, which every human shares (`human-base.md`).
 2. **The body stays whole; clothes are layers** with their own hide data, so outfits change without remodelling him
    (`blender-game-characters` §1.3). Modelled gear-off first (§1.4).
 3. **Symmetric body, asymmetric gear** — a strap over the left shoulder, the satchel and notebook on the left hip:

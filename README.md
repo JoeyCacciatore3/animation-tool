@@ -11,7 +11,7 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
 | `docs/DESIGN.md`                | the proposed design — a draft until Joey approves it; its §7 holds his answers                                                                            |
 | `docs/development.md`           | how the code will be built, checked and committed; what a public repository means                                                                         |
 | `docs/characters/human-base.md` | the human base every normal human is built on — body, skeleton, face, hair, clothes (draft for Joey)                                                      |
-| `docs/characters/nate.md`       | the first character — Nate's design, what each choice teaches the tool, and how he's built; the human base template                                       |
+| `docs/characters/nate.md`       | the first character — Nate's design, what each choice teaches the tool, and how he's built; a character for later, on the human base                      |
 | skill `animation-systems`       | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project                                  |
 | `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only                                                                                                   |
 
@@ -25,6 +25,14 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
   Mirrored edits where a move is symmetrical, one side where it isn't; values as named settings; variants per
   scenario.
 - **Understand the machinery first:** high-end movement "comes out looking bad" when it isn't understood.
+- **First, a base core rigging system** (Joey, 2026-12-13): "We're building a base core rigging system that we can
+  build upon … so we understand how to handle all the different triangles and meshes and all the different features
+  properly. So we can make it a browser friendly character." The base defines no subject — "To already build things
+  into the base character, that defines our subjects is not correct": age, gender, height, looks belong to each
+  character, built on the base later. Nate is a character for later, not the base.
+- **High-quality textures, not flat colours** (Joey, 2026-12-13): "I don't want to put in simple colors … go straight
+  to high quality textures and everything at a very high level" — then animation; free textures and assets to speed up
+  work and give ideas, our own as the goal ("full creativity and intellectual properties at our hands").
 - **Readable over detailed** (Joey, 2026-12-13): "simplified, readable, well understandable animations, are more
   important than having high details that no one really can understand, and that are hard to use or tie in the games
   properly" — clear, obvious motions and emotions read better to players, are easier to tie into a game, and small

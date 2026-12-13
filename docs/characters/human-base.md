@@ -1,11 +1,15 @@
-# The human base (Joey approved the outline 2026-12-13: "Proceed as you recommend based on our new ideas")
-_The template every normal human is built on; Nate is its first member (`nate.md`). From research `../research.md`
+# The human base — a core rigging system, not a character
+_What every human character is built on: topology, skeleton, weights, face shapes, the rules for making garments and
+hair, and the checks — nothing that defines a subject (Joey, 2026-12-13: "We're building a base core rigging system
+that we can build upon"; "To already build things into the base character, that defines our subjects is not
+correct"). Age, gender, height, face and looks belong to each character, built on it later. From research `../research.md`
 §3l–§3m and Joey's decisions (research §4, README). Lines still marked ⚠ are proposals; the rest is decided or
 measured. When approved, the numbers and names move into one config file the build scripts read
 (`blender-game-characters` §1)._
 
 ## 1. What it must do (Joey, 2026-12-13)
-Change hair; open and close the mouth; open and close the eyes; change clothes — built right from the start, every
+Be understood and built properly first — "how to handle all the different triangles and meshes and all the different
+features" — and run well in a browser. Change hair; open and close the mouth; open and close the eyes; change clothes — built right from the start, every
 variation tested early. Normal human proportions; the hard areas (hair, eyes, tongue, jaw) kept simple: "these
 details often take too much time and never look great and are not always noticeable." Readable over detailed
 (README): clear, obvious motions and emotions players understand. Free and open
@@ -15,20 +19,21 @@ material as the base, no paid assets.
 - **Topology: MakeHuman hm08** (CC0): the body 13,378 quads, closed, mirror-symmetric, with eye openings, real lids
   and a mouth bag; its own UV layout. Its helper pieces give the eyeballs, teeth and tongue. Build-time helpers
   (joint cubes, tights and skirt shells, the hair shell) never ship.
-- **Shape:** hm08's CC0 shape targets reshape it into each person; Nate is then wrapped onto his own shape (clean-v1 is
-  the target). One topology for everyone, so UVs, weights, face shapes and every carried piece stay valid. ⚠
-- **The body is defined first, before anything is built on it** (Joey, 2026-12-13, on piece 1's renders: "This appears
-  to be a woman, so this is why I said slow down and make sure we pay attention to what we're doing"). `base.obj` alone
-  is not a person: MakeHuman's own default applies its macro targets on top (gender, age, muscle, weight, race,
-  proportions, height — MPFB's macro.json in its targets folder; weights computed as in MPFB's `targetservice.py`, read 2026-12-13),
-  and untargeted it reads as a woman. A body is a set of macro values in the config; a male body is gender 1.0. The
-  male race-gender-age targets move every joint cube but the ground's, both eyes, the teeth and the tongue (measured),
-  so the skeleton and face pieces follow. MPFB applies breast targets without the gender factor (its own comment);
-  ours weight them by the female share.
+- **Shape belongs to the character, not the base.** A character's body is the base plus shape settings — hm08's CC0
+  macro targets (gender, age, muscle, weight, race, proportions, height — MPFB's macro.json in its targets folder;
+  weights computed as in MPFB's `targetservice.py`, read 2026-12-13) and later a wrap onto the character's own shape.
+  One topology for everyone, so UVs, weights, face shapes and the piece rules hold for every body. The targets move
+  every joint cube but the ground's, both eyes, the teeth and the tongue (measured on the male race-gender-age
+  targets), so the skeleton and face pieces follow any shape. MPFB applies breast targets without the gender factor
+  (its own comment); ours weight them by the female share. `base.obj` untargeted is the template's own shape, not a
+  person (it reads as a woman — Joey, 2026-12-13, on piece 1's renders).
+- **What the base is tested on: open** (asked 2026-12-13) — the template's own shape, or several contrasting test
+  bodies (test cases, not characters) on which every check must pass.
 - **Rest pose:** hm08's A-pose (upper arms ~50° below horizontal, elbows slightly bent, legs ~8° apart — measured
   from its joint cubes). One rest pose for the whole family (`animation-systems` §1).
-- **Units:** metres; Nate about 1.78 m (hm08 as shipped is 1.67 m).
-- **Triangle budget: open** — no game chosen, so no device to measure on. Full hm08 detail (~26.8k body triangles)
+- **Units:** metres; hm08 as shipped is 1.67 m. Height is a character's setting.
+- **Triangle budget: open** — "a browser friendly character" (Joey, 2026-12-13); the budget is measured in a browser
+  on the devices we target, not guessed. Full hm08 detail (~26.8k body triangles)
   until a budget exists; lighter versions are a later step that must keep the face and joint loops.
 
 ## 3. The skeleton
@@ -70,12 +75,12 @@ reference §6).
 - The body stays whole; each garment is its own mesh on the same skeleton, weights copied from the body, a hide mask
   in the body's UV space for the skin it covers, an integer layer, and a squash shape for inner layers (skill
   `blender-game-characters`, its garments reference §1–3). **The body's UVs freeze when the first garment exists.**
-- Slots: `top`, `bottom`, `shoes`, `hair`, plus gear (Nate's satchel and strap). One base shape per slot; other styles
+- Slots: `top`, `bottom`, `shoes`, `hair`, plus gear. One base shape per slot; other styles
   of that slot keep its fixed zones (waist, ankle, collar) so any top works with any bottom (§8 there).
 - A piece with joints of its own (a coat tail) works like hair (§5), its chain under the nearest core joint.
 
 ## 7. First build — rough, every feature present (approved 2026-12-13)
-Before any polish: hm08 at Nate's height with the skeleton above; blink and mouth shapes; plain painted eyeballs; two
+Before any polish: hm08 with the skeleton above; blink and mouth shapes; plain painted eyeballs; two
 hairstyles (one short and rigid, one with a spring chain); two tops and one bottom with hide masks. Exported to GLB,
 read back and checked (joint names and rest, `mesh.weights` all zero, hide masks), then loaded in our tool: swap hair,
 swap tops, blink, open the mouth, play a test pose. What breaks is fixed and written down before step 8.
@@ -110,5 +115,7 @@ base layer (a tee that hangs straight needs the loose fit, garments reference §
 front hem where hm08's rings aren't level.
 
 ## 8. Then
-Nate's real shape (wrap onto clean-v1), weights with the soft cap, twist roll test, UV-based colour zones and textures,
+High-quality textures, not flat colours (Joey, 2026-12-13) — the build's flat colours are stand-ins for the base's
+review renders only; weights with the soft cap, twist roll test; then characters (Nate first: his shape, a wrap onto
+clean-v1),
 his own garments and gear, a lighter version once a budget exists.
