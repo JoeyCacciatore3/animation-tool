@@ -97,7 +97,8 @@
   "garments": {
     "note": "Our own garments, made from the body's surface where the garment goes (build_human_base_pieces.py), decided once on the template body: each opening is the body's own closed edge ring nearest its cut — a level cut at a height relative to the pelvis joint, or a cut across a bone at a fraction along it (per_side: one on each side) — and the garment is the region between its rings, flooded from the body face nearest fill_from's joint. Planes and per-bone cuts left stepped edges and elbow holes (2026-12-13). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Opening places are design placeholders, judged on renders. Hide margin 2 cm back from every opening: garments reference §3.",
     "layer_clearance_m": 0.003,
-    "layer_clearance_note": "Each layer sits this far outside the one beneath it: layer 1 at 3 mm from the skin, layer 2 at 6 mm. 3 mm is garment CAD's default skin offset (garments reference §1), used again layer to layer. Every garment copies its body vertex's weights and is lifted along that vertex's rest normal, so all layers of one body vertex skin as body + clearance x the same skinned normal: an outer layer stays outside an inner one in every pose, with no squash shape (needed later for garments with their own topology).",
+    "loose_note": "Loose pieces (kind 'loose'): 'rings' builds its own mesh (trousers), 'region' lifts the body's region by the ease radius, lets the torso hang straight down from the widest point above it within a sector round the body (hang.sector_deg, a placeholder), spans each height across its convex outline as a tape measure does (within hang.slab_m, a placeholder), and smooths it with span_rounds of Taubin smoothing (a placeholder judged on renders). Each is fitted over the loose garments of lower layers in other slots. Thickness values are placeholders judged on renders.",
+    "layer_clearance_note": "For shell pieces (lifted skin, no 'kind'): each layer sits this far outside the one beneath it: layer 1 at 3 mm from the skin, layer 2 at 6 mm. 3 mm is garment CAD's default skin offset (garments reference §1), used again layer to layer. Every garment copies its body vertex's weights and is lifted along that vertex's rest normal, so all layers of one body vertex skin as body + clearance x the same skinned normal: an outer layer stays outside an inner one in every pose, with no squash shape (needed later for garments with their own topology).",
     "hide_margin_m": 0.02,
     "ring_search_window_m": 0.03,
     "ring_search_note": "How far from a cut a ring is looked for — a search window, not a gate: the nearest ring wins, and finding none stops the build.",
@@ -107,31 +108,50 @@
         "slot": "top",
         "layer": 2,
         "test_only": true,
+        "kind": "loose",
+        "shape": "region",
         "colour_srgb": [0.78, 0.7, 0.55],
         "fill_from": "spine_03",
         "openings": [
           { "name": "neck", "across_bone": "neck_01", "at": 0.15 },
           { "name": "hem", "level_above_pelvis_m": 0.06 },
           { "name": "cuff", "across_bone": "upperarm", "at": 0.45, "per_side": true }
-        ]
+        ],
+        "ease": { "style": "classic knit T-shirt", "chest_m": 0.1, "sleeve_m": 0.04 },
+        "ease_note": "Girth ease. Classic knit T-shirt 8-12 cm at bust and hip (tex-ia.com, ease by garment and knit T-shirt block; moldey.com: classic t-shirt 6-10 cm); knit sleeve 1-4 cm round the upper arm (ourlette.com ease chart).",
+        "hang": { "sector_deg": 10, "slab_m": 0.01 },
+        "span_rounds": 20,
+        "clearance_m": 0.003,
+        "weight_match": { "distance_of_bbox_diagonal": 0.05, "normal_deg": 30 },
+        "thickness_m": 0.003
       },
       "long_sleeve": {
         "slot": "top",
         "layer": 2,
         "test_only": true,
+        "kind": "loose",
+        "shape": "region",
         "colour_srgb": [0.25, 0.26, 0.28],
         "fill_from": "spine_03",
         "openings": [
           { "name": "neck", "across_bone": "neck_01", "at": 0.3 },
           { "name": "hem", "level_above_pelvis_m": 0.06 },
           { "name": "cuff", "across_bone": "lowerarm", "at": 0.92, "per_side": true }
-        ]
+        ],
+        "ease": { "style": "classic woven shirt", "chest_m": 0.12, "sleeve_m": 0.075 },
+        "ease_note": "Girth ease. Classic shirt 10-14 cm at bust and hip (tex-ia.com ease by garment); regular woven sleeve 7-8 cm round the upper arm (ourlette.com ease chart).",
+        "hang": { "sector_deg": 10, "slab_m": 0.01 },
+        "span_rounds": 20,
+        "clearance_m": 0.003,
+        "weight_match": { "distance_of_bbox_diagonal": 0.05, "normal_deg": 30 },
+        "thickness_m": 0.003
       },
       "trousers": {
         "slot": "bottom",
         "layer": 1,
         "test_only": true,
         "kind": "loose",
+        "shape": "rings",
         "kind_note": "Loose cloth: its own mesh built from rings round the body with ease (loose_garment.py), not the skin lifted (Joey, 2026-12-13: skin tight 'wouldnt work for actual pants in-game'). The openings below still decide which body faces it hides.",
         "colour_srgb": [0.22, 0.3, 0.45],
         "fill_from": "pelvis",

@@ -139,9 +139,17 @@ the skin and facing the same way (30°) copies the skin's weights (1,226–1,241
 filled from their neighbours — smoothing every weight instead let the skin at the hip crease poke through when the
 thigh lifted. Hide mask: the body faces between its rings, as before. Renders on all five bodies, at rest and in the
 test pose (thigh up 60°, knee bent 90°, spine turned): no skin through the cloth, clean knee, hems and waistband.
-**Open:** a tight top over loose trousers can't work — the tee's shell cuts through the trousers' waist when posed;
-the tops become loose pieces next, and the layer order with them. Layers between shells: each shell is lifted by its
-layer's clearance, 3 mm a layer, and a gate refuses two slots sharing skin on one layer.
+**The tops, loose too (2026-12-13).** A tight shell over loose trousers cut through their waist when posed, so the
+tee and long sleeve became loose pieces of shape `region`: the body's own region between their openings (it already
+has the shirt's form — body, two sleeves, neck), each point lifted by its ease radius (girth ease / 2π: classic knit
+tee chest +10 cm, sleeve +4; classic woven shirt +12 and +7.5 — sources in the config), never downwards (a
+down-facing point under the chest folded under the ones above it); below the armpits the torso then **hangs** from
+the widest point above it in its sector and **spans** each height's convex outline, as cloth falls from the chest and
+shoulder blades and bridges the hollows; then Taubin smoothing (no shrinking). Built in layer order: the tops are fitted
+over the trousers' outer surface where they overlap, as well as over the skin. Thickness is a plain offset: "even
+thickness" shot a tee vertex 23 cm out where faces nearly fold back — a gate now fails any point moved more than 1.5×
+the thickness (proved on that setting). Renders, all five bodies, posed: no cut-through at the waist, tops hang as
+cloth. Placeholders judged on renders: the hang sector, span rounds, thicknesses.
 
 **Piece 3 — into our tool, in four steps (Joey, 2026-12-13: "Start"):** 3a the character as data, 3b seeing it, 3c
 springs running, 3d the panel. **3a built 2026-12-13.** A **character package** per test body

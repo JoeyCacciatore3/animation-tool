@@ -213,55 +213,138 @@ def active(obj) -> None:
     bpy.context.view_layer.objects.active = obj
 
 
-def loose_piece(name: str, spec: dict, hidden: list[int]):
-    """A loose garment: its own mesh of rings round this body with the style's ease (loose_garment.py), pushed clear
-    of every skin point it hides, weights from the nearest skin smoothed across the cloth, UVs unwrapped. Fails when
-    any hidden skin point is left uncovered (the fit's own test)."""
-    if name != "trousers":
-        fail(f"{name}: no loose builder for it yet (trousers only)")
-    sections = lg.BodySections(body, body_faces)
+def region_shape(spec: dict, chosen: list[int]) -> tuple[list[Vector], list[list[int]], dict]:
+    """A loose top from the body's own region (its faces between its openings): each vertex moved out by the radius
+    its ease adds (girth ease / 2π) — the chest's on the torso, the sleeve's on the arms, blended by arm weight —
+    then spanned over the body's hollows (Taubin smoothing)."""
+    vmap: dict[int, int] = {}
+    for f in chosen:
+        for v in mesh.polygons[f].vertices:
+            vmap.setdefault(v, len(vmap))
+    faces = [[vmap[v] for v in mesh.polygons[f].vertices] for f in chosen]
+    chest = spec["ease"]["chest_m"] / (2 * np.pi)
+    sleeve = spec["ease"]["sleeve_m"] / (2 * np.pi)
+    coords = [Vector()] * len(vmap)
+    torso = [False] * len(vmap)
+    # Cloth hangs from the chest and shoulder blades down: draping applies below the armpits only (above them the
+    # torso narrows into the shoulders, and a point there pushed out to the chest's reach becomes a spike).
+    armpit_z = min(arm.data.bones[f"upperarm_{s}"].head_local.z for s in ("l", "r"))
+    for old, new in vmap.items():
+        v = mesh.vertices[old]
+        arm_share = sum(g.weight for g in v.groups if group_names[g.group].startswith(lg.ARM_PREFIXES))
+        r = chest + (sleeve - chest) * min(1.0, arm_share) + spec["clearance_m"]
+        torso[new] = arm_share < 0.5 and v.co.z < armpit_z
+        out = v.normal.copy()
+        if torso[new] and out.z < 0:
+            # Cloth never tucks up under a bulge: a torso point facing down (under the chest, belly or seat) moves
+            # out horizontally; along its own normal it would fold under the points above it.
+            out.z = 0.0
+            out = out.normalized() if out.length > 1e-6 else Vector((0, 0, 0))
+        coords[new] = v.co + out * r
+    moved: dict[str, float] = {}
 
-    def bone(n: str):
-        return arm.data.bones[n].head_local.copy(), arm.data.bones[n].tail_local.copy()
+    def stage(label: str, new: list[Vector]) -> list[Vector]:
+        k = max(range(len(new)), key=lambda i: (new[i] - coords[i]).length)
+        moved[label] = [round((new[k] - coords[k]).length, 3), k]
+        return new
 
-    side = 1.0 if arm.data.bones["thigh_l"].head_local.x > 0 else -1.0
-    verts, faces, fit = lg.trousers(sections, bone, spec, side)
+    if spec.get("hang"):
+        axis_y = arm.data.bones["spine_03"].head_local.y
+        coords = stage("hang", lg.hang(coords, torso, axis_y, spec["hang"]["sector_deg"]))
+        coords = stage("girdle", lg.girdle(coords, torso, axis_y, spec["hang"]["slab_m"]))
+    coords = stage("span", lg.span(coords, faces, spec["span_rounds"]))
+    return coords, faces, {"vertex_map": vmap, "largest_move_m_and_vertex": moved}
+
+
+def loose_piece(name: str, spec: dict, chosen: list[int], hidden: list[int], inner: list):
+    """A loose garment with the style's ease: its own rings (trousers) or the body's region lifted and spanned (tops),
+    pushed clear of every skin point it hides and of the outer surface of every inner garment under it (garments
+    reference §2 steps 3–4), weights by Robust Skin Weights Transfer's match test. Fails when any hidden skin point
+    or covered inner-garment point is left uncovered (the fit's own test)."""
     skin_tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [list(mesh.polygons[f].vertices) for f in body_faces])
+    if spec["shape"] == "rings":
+        sections = lg.BodySections(body, body_faces)
+
+        def bone(n: str):
+            return arm.data.bones[n].head_local.copy(), arm.data.bones[n].tail_local.copy()
+
+        side = 1.0 if arm.data.bones["thigh_l"].head_local.x > 0 else -1.0
+        verts, faces, fit = lg.trousers(sections, bone, spec, side)
+        vmap = None
+    elif spec["shape"] == "region":
+        verts, faces, fit = region_shape(spec, chosen)
+        vmap = fit.pop("vertex_map")
+    else:
+        fail(f"{name}: unknown loose shape {spec['shape']!r}")
     under = sorted({v for f in hidden for v in mesh.polygons[f].vertices})
     pts = [mesh.vertices[v].co.copy() for v in under]
     nrm = [mesh.vertices[v].normal.copy() for v in under]
+    before = [v.copy() for v in verts]
     fit["clear_rounds"] = lg.clear_body(verts, faces, pts, nrm, skin_tree, spec["clearance_m"])
+    fit["clear_largest_move_m"] = round(max((a - b).length for a, b in zip(verts, before)), 3)
+
+    # Inner garments: the points of their outer surface lying over skin this garment hides must be covered too.
+    hidden_set = set(hidden)
+    covered_inner = 0
+    for other in inner:
+        om = other.data
+        otree = BVHTree.FromPolygons([v.co for v in om.vertices], [list(p.vertices) for p in om.polygons])
+        ipts, inrm = [], []
+        for v in om.vertices:
+            loc, _, i, _ = skin_tree.find_nearest(v.co)
+            if loc is not None and body_faces[i] in hidden_set and v.normal.dot(v.co - loc) > 0:
+                ipts.append(v.co.copy())
+                inrm.append(v.normal.copy())
+        before = [v.copy() for v in verts]
+        lg.clear_body(verts, faces, ipts, inrm, otree, spec["clearance_m"])
+        k = max(range(len(verts)), key=lambda i: (verts[i] - before[i]).length)
+        fit[f"over_{other.name}_largest_move_m"] = [round((verts[k] - before[k]).length, 3), k]
+        closed = lg.closed_tree(verts, faces)
+        left = sum(lg.uncovered(closed, otree, p, n, spec["clearance_m"])[0] for p, n in zip(ipts, inrm))
+        if left:
+            fail(f"{name}: {left} points of {other.name} under it not covered")
+        covered_inner += len(ipts)
     closed = lg.closed_tree(verts, faces)
     left = sum(lg.uncovered(closed, skin_tree, p, n, spec["clearance_m"])[0] for p, n in zip(pts, nrm))
     if left:
         fail(f"{name}: {left} hidden skin points not covered by the cloth")
     fit["skin_points_covered"] = len(pts)
+    fit["inner_points_covered"] = covered_inner
 
     gmesh = bpy.data.meshes.new(name)
     gmesh.from_pydata(verts, [], faces)
-    bm = bmesh.new()
-    bm.from_mesh(gmesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.faces.ensure_lookup_table()
-    bm.verts.ensure_lookup_table()
-    # Face 0 is on the hip ring: its normal must point away from the hips' centre line (x = 0, the ring's mean y).
-    around = spec["rings"]["around"]
-    mid_y = sum(bm.verts[i].co.y for i in range(around)) / around
-    centre = bm.faces[0].calc_center_median()
-    if bm.faces[0].normal.dot(Vector((centre.x, centre.y - mid_y, 0))) < 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    bm.to_mesh(gmesh)
-    bm.free()
+    if spec["shape"] == "rings":
+        bm = bmesh.new()
+        bm.from_mesh(gmesh)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.faces.ensure_lookup_table()
+        bm.verts.ensure_lookup_table()
+        # Face 0 is on the hip ring: its normal must point away from the hips' centre line (x = 0, the ring's mean y).
+        around = spec["rings"]["around"]
+        mid_y = sum(bm.verts[i].co.y for i in range(around)) / around
+        centre = bm.faces[0].calc_center_median()
+        if bm.faces[0].normal.dot(Vector((centre.x, centre.y - mid_y, 0))) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(gmesh)
+        bm.free()
     for p in gmesh.polygons:
         p.use_smooth = True
     garment = bpy.data.objects.new(name, gmesh)
     bpy.context.scene.collection.objects.link(garment)
     active(garment)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project()
-    bpy.ops.object.mode_set(mode="OBJECT")
-    gmesh.uv_layers[0].name = "UVMap"
+    if vmap is None:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project()
+        bpy.ops.object.mode_set(mode="OBJECT")
+        gmesh.uv_layers[0].name = "UVMap"
+    else:  # the body's own UVs, face for face (the region keeps the body's winding, so normals already face out)
+        guv = gmesh.uv_layers.new(name="UVMap").data
+        loop = 0
+        for f in chosen:
+            for li in mesh.polygons[f].loop_indices:
+                guv[loop].uv = uv_layer[li].uv
+                loop += 1
 
     # Weights as Robust Skin Weights Transfer does it (garments reference §3 step 1): a cloth vertex close to the skin
     # and facing the same way copies the skin's weights at its nearest surface point, so it moves with that skin; the
@@ -312,22 +395,33 @@ def add_thickness(garment, thickness: float) -> None:
     """Give the cloth its thickness outward (rims included, so hems and the waist show a real edge), applied before
     the skeleton so the exported mesh carries it; vertex groups and UVs come along."""
     active(garment)
+    me = garment.data
+    surface = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [list(p.vertices) for p in me.polygons])
     solid = garment.modifiers.new("thickness", "SOLIDIFY")
     solid.thickness = thickness
     solid.offset = 1.0
     solid.use_rim = True
-    solid.use_even_offset = True
+    # Plain offset along each vertex normal: "even thickness" divides by the angle between neighbouring faces and shot a
+    # vertex 23 cm out where the tee's faces nearly fold back at the sleeve (measured 2026-12-13).
+    solid.use_even_offset = False
     bpy.ops.object.modifier_move_to_index(modifier=solid.name, index=0)
     bpy.ops.object.modifier_apply(modifier=solid.name)
+    # A spike: a point moved far more than the thickness away from the cloth it came from.
+    worst = max(surface.find_nearest(v.co)[3] for v in me.vertices)
+    if worst > 1.5 * thickness:
+        fail(f"{garment.name}: adding thickness moved a point {worst:.3f} m off the cloth (thickness {thickness} m)")
 
-for name, spec in GARMENTS["pieces"].items():
+built: dict[str, tuple[dict, object]] = {}  # loose garments so far, for the layers over them
+# Inner layers first: an outer garment is fitted over the ones under it.
+for name, spec in sorted(GARMENTS["pieces"].items(), key=lambda kv: (kv[1]["layer"], kv[0])):
     chosen, hidden = selection[name]
     clearance = spec["layer"] * GARMENTS["layer_clearance_m"]
     expected_openings = len(cuts_of(spec))
     loose = spec.get("kind") == "loose"
 
     if loose:
-        garment, gmesh, metrics[f"{name}_fit"] = loose_piece(name, spec, hidden)
+        inner = [g for s, g in built.values() if s["layer"] < spec["layer"] and s["slot"] != spec["slot"]]
+        garment, gmesh, metrics[f"{name}_fit"] = loose_piece(name, spec, chosen, hidden, inner)
     else:
         # The sheet: chosen faces, lifted by its layer's clearance along the body's rest normals; weights, UVs copied.
         vmap: dict[int, int] = {}
@@ -402,6 +496,7 @@ for name, spec in GARMENTS["pieces"].items():
         fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and {expected_openings}: {openings}")
     if loose:
         add_thickness(garment, spec["thickness_m"])
+        built[name] = (spec, garment)
 
     attr = mesh.attributes.new(f"hide_{name}", "BOOLEAN", "FACE")
     for f in hidden:

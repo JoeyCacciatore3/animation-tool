@@ -68,6 +68,66 @@ def closed_tree(verts: list[Vector], faces: list[list[int]]):
     return BVHTree.FromPolygons(pts, polys)
 
 
+def hang(coords: list[Vector], torso: list[bool], axis_y: float, sector_deg: float) -> list[Vector]:
+    """Cloth hangs straight down from the widest point above it: each torso point is moved out, horizontally from the
+    body's vertical axis (x = 0, y = `axis_y`), to the largest radius of the torso points above it in the same
+    sector round the body — so a tee falls from the chest and the shoulder blades instead of following the hollow
+    under the chest or the navel."""
+    pts = [c.copy() for c in coords]
+    idx = [i for i, t in enumerate(torso) if t]
+    ang = {i: math.atan2(coords[i].x, -(coords[i].y - axis_y)) for i in idx}
+    rad = {i: math.hypot(coords[i].x, coords[i].y - axis_y) for i in idx}
+    half = math.radians(sector_deg) / 2
+    for i in idx:
+        reach = max(rad[j] for j in idx if coords[j].z >= coords[i].z and
+                    abs((ang[j] - ang[i] + math.pi) % (2 * math.pi) - math.pi) <= half)
+        if reach > rad[i] > 1e-9:
+            s = reach / rad[i]
+            pts[i] = Vector((coords[i].x * s, axis_y + (coords[i].y - axis_y) * s, coords[i].z))
+    return pts
+
+
+def girdle(coords: list[Vector], torso: list[bool], axis_y: float, slab: float) -> list[Vector]:
+    """Cloth spans across a hollow the way a tape measure does: each torso point is moved out, horizontally from the
+    body's vertical axis, to the convex outline of the torso points within `slab` of its height — bridging between
+    the breasts, over the spine's groove and the sternum."""
+    pts = [c.copy() for c in coords]
+    idx = [i for i, t in enumerate(torso) if t]
+    z = np.array([coords[i].z for i in idx])
+    xy = np.array([[coords[i].x, coords[i].y - axis_y] for i in idx])
+    for k, i in enumerate(idx):
+        near = np.abs(z - z[k]) <= slab
+        if near.sum() < 3:
+            continue
+        poly = hull(xy[near])
+        r = float(np.hypot(*xy[k]))
+        if r < 1e-9 or _inner_distance(poly, np.zeros((1, 2))) <= 0:
+            continue  # this height's torso points don't surround the axis (just under the arms): nothing to span
+        reach = ray_radius(poly, np.zeros(2), math.atan2(xy[k][1], xy[k][0]))
+        if reach > r:
+            s = reach / r
+            pts[i] = Vector((coords[i].x * s, axis_y + (coords[i].y - axis_y) * s, coords[i].z))
+    return pts
+
+
+def span(coords: list[Vector], faces: list[list[int]], rounds: int, lam: float = 0.5, mu: float = -0.53) -> list[Vector]:
+    """Taubin smoothing (Taubin 1995): alternating shrink and inflate steps remove the body's small hollows and bumps
+    from a surface lifted off it — cloth spans the spine's groove and the hollow under the chest — without shrinking
+    it overall as plain averaging does."""
+    nbrs: list[set[int]] = [set() for _ in coords]
+    for f in faces:
+        for k in range(len(f)):
+            nbrs[f[k]].add(f[k - 1])
+            nbrs[f[k - 1]].add(f[k])
+    pts = np.array([c[:] for c in coords])
+    lists = [np.array(sorted(n)) for n in nbrs]
+    for _ in range(rounds):
+        for factor in (lam, mu):
+            mean = np.array([pts[n].mean(axis=0) for n in lists])
+            pts = pts + factor * (mean - pts)
+    return [Vector(p) for p in pts]
+
+
 def inpaint_weights(weights: np.ndarray, matched: np.ndarray, edges: np.ndarray, rounds: int = 2000) -> np.ndarray:
     """Fill the weights of unmatched vertices from their matched surroundings, matched rows held fixed: the harmonic
     fill (each unmatched vertex the mean of its neighbours), run until it stops changing. Robust Skin Weights
