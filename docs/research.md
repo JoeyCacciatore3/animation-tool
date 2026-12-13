@@ -397,6 +397,18 @@ automatic remesher can't give a family template its face rings or shared topolog
   arms, hands; **optional jaw, leftEye, rightEye**, chest, upperChest, neck, shoulders, toes, fingers; "non-humanoid
   bone nodes between humanoid bones" are allowed — so one skeleton can follow the Unreal layout, add VRM's jaw and
   eyes, and carry twist joints between.
+- **Its face shapes tried** (2026-12-13; applied to `base.obj` by our script, Blender Workbench renders, smooth
+  shading; `animation-tool-data/research/makehuman-hm08/`): `eye-left/right-closure` move 115 lid vertices each and
+  the lashes, not the eyeball — the lid closes fully over it, nothing pokes through. `mouth-open` moves 1,149 face
+  vertices and carries the lower teeth (68) and tongue (111) with it, both staying inside the mouth; at weight 1 it is
+  a wide yell, so speech would use part of it. (Flat shading on import showed jagged cheeks — a render artefact, gone
+  with smooth shading.)
+- **What a shape costs in three.js r187** (its `nodes/accessors/Morph.js`, read): all shapes of a geometry go into one
+  float texture array, one layer per shape covering **every vertex** (position, plus normal and colour when present,
+  4 floats each) — a blink moving 115 vertices costs a full layer. On hm08's body (13,380 vertices, positions and
+  normals) a layer is 4096 × 7 texels × 16 bytes ≈ **0.46 MB of GPU memory per shape**, more after glTF splits
+  vertices at UV seams; the texture is cached per geometry, so every distinct body shape carries its own. Each vertex
+  loops over every shape each frame and fetches only the non-zero ones. Bones add no per-shape memory.
 - **Open** ⚠: the triangle budget (the body alone is ~26.8k triangles; no budget measured yet); hm08's realistic
   proportions against Nate's stylised ones (wrap onto his shape, the image-to-3D mesh as the fit target); the face
   method (bones, morphs or both) for glTF and three.js; where a swappable piece's own bones live (hair springs).
@@ -425,5 +437,9 @@ automatic remesher can't give a family template its face rings or shared topolog
   2026-12-12: "both worlds" — `the-enclosure:docs/design/map-rebuild.md` §Every tool). Before it is built, the core machinery is
   understood first (Joey: high-end movement "comes out looking bad" when it isn't); then a new project, the knowledge
   ported over properly.
-- **Not decided:** the art proportions (how realistic), the family list, capture from video (free, commercial-use
-  tools only).
+- **Decided — the look of humans** (Joey, 2026-12-13): "a normal looking human character but we can simplify certain
+  aspects that maybe more difficult or cost more triangles … highly detailed work often appears odd and looks strange
+  when it comes to certain areas such as hair and eyes". Normal adult proportions; hair, eyes and other hard areas
+  simplified. The base topology is hm08 (§3l), free and open, built on into our own.
+- **Not decided:** the games (so the device and the triangle budget), the family list, capture from video (free,
+  commercial-use tools only).

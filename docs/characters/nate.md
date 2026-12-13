@@ -17,7 +17,9 @@ small, honest details.
 | A teammate, not a hero | Ordinary lean build, about thirty, warm plain face, smile lines; work clothes |
 
 **Look:** short dark hair with a loose fringe; an open charcoal work jacket, sleeves pushed to the forearm, over a
-fitted sand shirt; dark work trousers; boots; bare hands. Stylised, not photoreal — simple forms, 2–3 tones per colour
+fitted sand shirt; dark work trousers; boots; bare hands. **Normal human proportions; the hard areas simple** (Joey,
+2026-12-13: "highly detailed work often appears odd and looks strange when it comes to certain areas such as hair and
+eyes"). **Built on the hm08 base topology** (`../research.md` §3l), shaped into Nate. Stylised, not photoreal — simple forms, 2–3 tones per colour
 zone — so he reads under a lit or a toon look alike. No logos; nothing borrowed.
 
 ## What he teaches the tool (why each choice)

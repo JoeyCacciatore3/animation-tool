@@ -24,6 +24,9 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
   Mirrored edits where a move is symmetrical, one side where it isn't; values as named settings; variants per
   scenario.
 - **Understand the machinery first:** high-end movement "comes out looking bad" when it isn't understood.
+- **No paid assets** (Joey, 2026-12-13): "We are not paying for assets as we want our own. We can use whats free and
+  open sourced to advance our work." — free and open material (licence read) as a base we build on; what we make is
+  ours.
 - **Free and open tools only** unless there is an explicit need to pay; Blender for rigging and keyframing, no
   Cascadeur.
 - **Never locked in:** three.js preferred, but no engine chosen without knowing the landscape.
