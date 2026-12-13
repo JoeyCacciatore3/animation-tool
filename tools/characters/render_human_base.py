@@ -93,8 +93,9 @@ if PIECES:
         worn = full_mesh.copy()
         bm = bmesh.new()
         bm.from_mesh(worn)
-        layer = bm.faces.layers.bool[f"hide_{piece}"]
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer]], context="FACES_ONLY")
+        layer = bm.faces.layers.bool.get(f"hide_{piece}")  # hair hides nothing
+        if layer is not None:
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer]], context="FACES_ONLY")
         bm.to_mesh(worn)
         bm.free()
         body.data = worn
@@ -104,7 +105,14 @@ if PIECES:
         for view in ("front", "three-quarter", "back"):
             shoot(f"{piece}-rest-{view}", VIEWS[view], height / 2, full)
         shoot(f"{piece}-rest-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
+        for view, d in (("head-front", (0, -1, 0.1)), ("head-side", (1, 0, 0.1)), ("head-back", (0.4, 1, 0.2))):
+            shoot(f"{piece}-rest-{view}", d, height * 0.9, height * 0.22, 600)
         test_pose()
+        # A chain of the piece's own swings as a spring would leave it, so its bending shows.
+        for i, deg in enumerate((35, 20, 15)):
+            if f"hair_tail_{i + 1:02d}" in arm.pose.bones:
+                rotate(f"hair_tail_{i + 1:02d}", "X", deg)
+        shoot(f"{piece}-pose-head-back", (0.4, 1, 0.2), height * 0.9, height * 0.25, 600)
         for view in ("front", "three-quarter", "back"):
             shoot(f"{piece}-pose-{view}", VIEWS[view], height / 2, full)
         shoot(f"{piece}-pose-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)

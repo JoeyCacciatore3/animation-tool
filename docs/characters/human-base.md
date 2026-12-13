@@ -117,6 +117,20 @@ round it, and the top is the region between its rings, flooded from the chest; n
 Renders: clean neckline and cuffs on all five bodies, at rest and posed; masks still byte-identical. Lash strips
 dropped (Joey, 2026-12-13: "proceed as you recommend") — they read as a heavy black band; blinks still close cleanly.
 
+**Piece 2b built 2026-12-13 — two hairstyles of our own** (`../../tools/characters/build_human_base_hair.py`,
+settings under `hair` in `human_base.json`): `crop`, the head's surface above a hairline made into one closed solid,
+rigid on `head`, thickest on top and tapering to nothing at the rim; `crop_tail`, the crop plus a tapered closed tube
+on a chain `hair_tail_01..03` (and an end node `_04`) under `head`, weighted by tent functions along its length, its
+spring settings stored in VRMC_springBone 1.0 names (null until tuned on running springs, piece 3). The hairline is a
+plane cut exactly through the faces it crosses, decided on the template (each new corner is a point at a fixed
+fraction along a body edge), so every body gets the same piece; whole faces kept by their centres had left a stepped
+hairline. The back height clears the ears (a lower one put hair on the ear tops). Each body's colliders, in
+colliders.json: the head a sphere fitted to the scalp (8.0–8.8 cm on the five bodies; every head-weighted vertex gave
+13.5 cm, jaw and neck included), neck and upper chest capsules on their bones. Gates on every body: each piece closed;
+the shared joints' inverse binds identical to the body's; the chain hangs from `head`. Renders: clean hairline, the
+tail bends smoothly when its chain swings. Open: a solid shell with a straight hairline reads as a skull cap — a stand-in
+for the test bed; real hairstyles are character work.
+
 **Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
 `../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
 surface where it goes — arm faces up to the cuff by a plane across the bone, everything else between a level hem and a

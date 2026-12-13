@@ -9,7 +9,7 @@ out="$(python3 -c 'import json,os,sys; print(os.path.expanduser(json.load(open(s
 if [ "$#" -gt 0 ]; then bodies=("$@"); else
   mapfile -t bodies < <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["test_bodies"]))' "$config")
 fi
-tops="$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["tops"]["pieces"]))' "$config")"
+pieces="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(" ".join([*c["tops"]["pieces"], *c["hair"]["styles"]]))' "$config")"
 blender_run() {  # step-name log script args...
   local step="$1" log="$2"; shift 2
   if ! blender --background --factory-startup --python-exit-code 1 --python "$@" >"$log" 2>&1; then
@@ -21,8 +21,9 @@ for body in "${bodies[@]}"; do
   mkdir -p "$out/$body"
   blender_run "$body build" "$out/$body/build.log" "$here/build_human_base.py" -- "$config" "$body"
   blender_run "$body tops" "$out/$body/pieces.log" "$here/build_human_base_pieces.py" -- "$config" "$body"
+  blender_run "$body hair" "$out/$body/hair.log" "$here/build_human_base_hair.py" -- "$config" "$body"
   blender_run "$body review" "$out/$body/review.log" "$here/render_human_base.py" -- "$out/$body"
   # shellcheck disable=SC2086
-  blender_run "$body tops review" "$out/$body/review-tops.log" "$here/render_human_base.py" -- "$out/$body" $tops
+  blender_run "$body pieces review" "$out/$body/review-pieces.log" "$here/render_human_base.py" -- "$out/$body" $pieces
   echo "$body: $(grep -o 'BUILD OK.*' "$out/$body/build.log" | cut -c1-160)"
 done
