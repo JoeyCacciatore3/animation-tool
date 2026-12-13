@@ -273,8 +273,15 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   closed loops, enforced as constraints in the parameterisation; mirror-symmetric inputs meshed exactly symmetric; a
   quad count as input. On 101 artist meshes: 36.0 % of the artist's loops (next best 26.0 %), best quad quality, and
   closest to the artist's mesh under face rigs (normal error 4.0° vs 5.1–7.8°). Its better field comes from a VLM
-  (CrossLift, Gemini — paid); without it, AutoRemesher's field runs locally. **Not yet read:** the licences of
-  AutoRemesher, libQEx and its other dependencies.
+  (CrossLift, Gemini — paid); without it, AutoRemesher's field runs locally (`--field autoremesher`,
+  `install.sh --no-crosslift`). **Licences read** (2026-12-13, repo `b6c6763` with its submodules; files in the
+  clone, not the README): LCQRemesh Apache-2.0; AutoRemesher MIT (its sources compiled: Eigen MPL2, TBB Apache-2.0,
+  meshoptimizer and isotropicremesher MIT; its Qt GUI parts are not built); OpenMesh BSD-3; CrossLift MIT (unused);
+  **libQEx GPL-3**, linked into the `qex_extract` program; Python: scikit-sparse uses SuiteSparse CHOLMOD (modules
+  LGPL-2.1 and GPL-2), the rest permissive. The GPL parts are tools we run, not code we ship: the GNU FAQ
+  (`gpl-faq.html#GPLOutput`) says a program's output takes the copyright status of its input, so the meshes stay ours;
+  our repo calls the `lcqremesh` command and never links or copies its code. Install needs conda — Miniforge
+  (installer BSD-3, conda-forge packages only; each package keeps its own licence).
 - **QuadriFlow** (Blender's Remesh → Quad; library BSD-3) and **QRemeshify** (QuadWild Bi-MDF in Blender, GPL-3 — a
   tool licence, our output stays ours): even quads, guided by marked edges, few loops — scored barely above a random
   grid on eyes and mouth in FlowTopo's evaluation. **FlowTopo** adds face loops with paid Meta APIs and says joint
