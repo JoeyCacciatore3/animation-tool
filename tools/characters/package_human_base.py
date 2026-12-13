@@ -12,6 +12,7 @@ converted from Blender's rest space (Z up) to glTF's (Y up). Every package is th
 
 import hashlib
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -115,3 +116,11 @@ written = [package(b) for b in bodies]
 check = subprocess.run(["node", str(HERE / "check_package.ts"), *map(str, written)], cwd=REPO)
 if check.returncode != 0:
     fail("the app's reader refused a package (see above)")
+# The app's dressing code on the real packages: each piece bound to the body deforms as on its own skeleton.
+load_test = subprocess.run(
+    ["pnpm", "exec", "vitest", "run", "packages/app/src/dress.packages.test.ts"],
+    cwd=REPO,
+    env={**os.environ, "ANIM_PACKAGES": str(PACKAGES)},
+)
+if load_test.returncode != 0:
+    fail("a piece bound to its body does not deform as on its own skeleton (see above)")

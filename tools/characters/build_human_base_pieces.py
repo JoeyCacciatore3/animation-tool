@@ -285,9 +285,22 @@ for name, spec in TOPS["pieces"].items():
             inside = (l1 >= 0) & (l2 >= 0) & (l1 + l2 <= 1)
             mask[lo[1] : hi[1] + 1, lo[0] : hi[0] + 1] |= inside.astype(np.uint8)
         mask[centre_texel(f)] = 1
+    # The app reads the mask per triangle (glTF has no quads): Blender's own triangulation is what the glTF exporter
+    # writes, so each hidden face's triangles get their UV-centre texel too, and the gate reads triangles as well.
+    mesh.calc_loop_triangles()
+
+    def tri_texel(tri) -> tuple[int, int]:
+        uv = np.mean([uv_layer[li].uv for li in tri.loops], axis=0)
+        return min(int(uv[1] * size), size - 1), min(int(uv[0] * size), size - 1)
+
+    for tri in mesh.loop_triangles:
+        if tri.polygon_index in hidden_set:
+            mask[tri_texel(tri)] = 1
     wrong = [f for f in range(len(mesh.polygons)) if (mask[centre_texel(f)] == 1) != (f in hidden_set)]
-    if wrong:
-        fail(f"{name}: the mask read at face centres disagrees with the hidden set on {len(wrong)} faces")
+    wrong_tris = [t for t in mesh.loop_triangles if (mask[tri_texel(t)] == 1) != (t.polygon_index in hidden_set)]
+    if wrong or wrong_tris:
+        fail(f"{name}: the mask disagrees with the hidden set on {len(wrong)} faces and {len(wrong_tris)} triangles "
+             "(a shown face's centre landed on a hidden neighbour's texel)")
 
     piece_dir = OUT / "pieces" / name
     piece_dir.mkdir(parents=True, exist_ok=True)

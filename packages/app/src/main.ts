@@ -4,6 +4,7 @@
 import { Commands, History, jsonEqual } from "@anim/commands";
 import {
   angleBetween,
+  catalogueOf,
   newProject,
   projectCommands,
   readGlb,
@@ -14,8 +15,18 @@ import {
 } from "@anim/core";
 import type { Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { listProjects, loadModel, loadProject, saveProject, uploadModel } from "./api.ts";
+import {
+  listPackages,
+  listProjects,
+  loadModel,
+  loadPackage,
+  loadPackageFile,
+  loadProject,
+  saveProject,
+  uploadModel,
+} from "./api.ts";
 import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
+import { CharacterView } from "./character-view.ts";
 import { h } from "./dom.ts";
 import { Viewport } from "./viewport.ts";
 
@@ -48,11 +59,17 @@ const jointList = h("ul", { class: "joints", "aria-label": "Joints" });
 const jointInfo = h("p", { class: "info" });
 const unsaved = h("span", { class: "unsaved" });
 
+const packageList = h("select", { "aria-label": "Open a character package" });
+const characterControls = h("div", { class: "character" });
+/** The character controls as last built, so a redraw that changes nothing leaves a slider being dragged alone. */
+let characterControlsKey = "";
+
 const viewHost = h("main", { class: "view" });
 const viewport = new Viewport(viewHost, {
   onPick: (joint) => pick(joint),
   onRotated: (joint, rotation) => run("pose.rotate", { joint, rotation }),
 });
+const characterView = new CharacterView(viewport, () => draw(), fail);
 
 document.body.append(
   h(
@@ -67,6 +84,18 @@ document.body.append(
       fileInput,
       h("div", { class: "row" }, projectName, h("button", { type: "button", click: () => void save() }, "Save")),
       h("div", { class: "row" }, projectList, h("button", { type: "button", click: () => void open() }, "Open")),
+    ),
+    h(
+      "section",
+      {},
+      h("h2", {}, "Character"),
+      h(
+        "div",
+        { class: "row" },
+        packageList,
+        h("button", { type: "button", click: () => void openCharacter() }, "Open"),
+      ),
+      characterControls,
     ),
     h(
       "section",
@@ -139,7 +168,10 @@ function resetJoint(): void {
 function draw(): void {
   const current = project();
   showModelOf(current);
+  const characterBound = characterView.sync(current);
   if (shown && shown.model === current.model) applyPose(shown.bound, current);
+  else if (characterBound) applyPose(characterBound, current);
+  drawCharacterControls(current);
   undoButton.disabled = !history.canUndo;
   redoButton.disabled = !history.canRedo;
   unsaved.textContent = isUnsaved() ? "· unsaved" : "";
@@ -180,6 +212,58 @@ function draw(): void {
   }
 }
 
+/** What the character wears per slot and its face shapes, as controls that run commands; test-only pieces named. */
+function drawCharacterControls(current: Project): void {
+  const character = current.character;
+  const pkg = characterView.pkg;
+  const key = JSON.stringify([character, pkg?.name ?? null]);
+  if (key === characterControlsKey) return;
+  characterControlsKey = key;
+  if (!character) {
+    characterControls.replaceChildren();
+    return;
+  }
+  const testOnly = new Set(pkg?.pieces.filter((p) => p.testOnly).map((p) => p.name));
+  const label = (piece: string): string => (testOnly.has(piece) ? `${piece} (test only)` : piece);
+  const slots = [...new Set(Object.values(character.catalogue.pieces).map((p) => p.slot))].toSorted();
+  const slotRows = slots.map((slot) => {
+    const pieces = Object.entries(character.catalogue.pieces).filter(([, p]) => p.slot === slot);
+    const select = h(
+      "select",
+      { "aria-label": `Worn in slot ${slot}` },
+      h("option", { value: "" }, "— none —"),
+      ...pieces.map(([name]) => h("option", { value: name }, label(name))),
+    );
+    select.value = character.worn[slot] ?? "";
+    select.addEventListener("change", () =>
+      select.value ? run("piece.wear", { piece: select.value }) : run("piece.remove", { slot }),
+    );
+    return h("label", { class: "row" }, h("span", {}, slot), select);
+  });
+  const shapeRows = character.catalogue.shapes.map((shape) => {
+    const slider = h("input", {
+      type: "range",
+      min: "0",
+      max: "1",
+      step: "0.01",
+      "aria-label": `Face shape ${shape}`,
+    });
+    slider.value = String(character.shapes[shape] ?? 0);
+    // One command on release, like a gizmo drag: one undo step per change.
+    slider.addEventListener("change", () => run("shape.set", { shape, weight: Number(slider.value) }));
+    return h("label", { class: "row" }, h("span", {}, shape), slider);
+  });
+  const wornTest = Object.values(character.worn).filter((p) => testOnly.has(p));
+  characterControls.replaceChildren(
+    h("p", { class: "info" }, character.package),
+    ...slotRows,
+    ...shapeRows,
+    wornTest.length > 0
+      ? h("p", { class: "test-only", role: "note" }, `TEST ONLY — never for a game: ${wornTest.join(", ")}`)
+      : "",
+  );
+}
+
 function depthOf(current: Project, parent: number): number {
   let depth = 0;
   for (let p = parent; p >= 0; p = current.skeleton?.joints[p]?.parent ?? -1) depth += 1;
@@ -204,7 +288,8 @@ function showModelOf(current: Project): void {
   if (want !== failedModel) failedModel = null;
   if (want === shown?.model || want === loading || want === failedModel) return;
   if (want === null) {
-    viewport.clear();
+    // The view may be showing a character instead: only a model this drew is cleared.
+    if (shown) viewport.clear();
     shown = null;
     loading = null;
     return;
@@ -303,6 +388,38 @@ async function open(): Promise<void> {
   draw();
 }
 
+/** A character package is the start of a new project, like a model: opened through the same command the agent uses,
+ * its catalogue and its body's skeleton read from the package itself. */
+async function openCharacter(): Promise<void> {
+  const name = packageList.value;
+  if (!name || !mayDiscard(`Open the character "${name}"`)) return;
+  try {
+    say(`opening ${name}…`);
+    const pkg = await loadPackage(name);
+    const bytes = await loadPackageFile(name, pkg.body.file);
+    const skeleton = skeletonFromGltf(readGlb(new Uint8Array(bytes)).json);
+    const fresh = new History(newProject());
+    new Commands(fresh, projectCommands).run("character.open", {
+      package: name,
+      catalogue: catalogueOf(pkg),
+      skeleton,
+    });
+    begin(readProject(fresh.doc), null);
+    say(`${name}: ${skeleton.joints.length} joints, ${pkg.pieces.length} pieces`);
+  } catch (error) {
+    fail(error);
+  }
+  draw();
+}
+
+async function refreshPackages(): Promise<void> {
+  const names = await listPackages();
+  packageList.replaceChildren(
+    h("option", { value: "" }, names.length ? "characters…" : "none built yet"),
+    ...names.map((n) => h("option", { value: n }, n)),
+  );
+}
+
 async function refreshList(): Promise<void> {
   const names = await listProjects();
   const current = projectList.value;
@@ -333,4 +450,5 @@ window.addEventListener("beforeunload", (event) => {
 
 draw();
 refreshList().catch(fail);
+refreshPackages().catch(fail);
 viewport.start().catch((error: unknown) => fail(new Error(`The 3D view could not start: ${String(error)}`)));

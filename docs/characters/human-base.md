@@ -130,6 +130,18 @@ its package's catalogue (pieces and slots, shapes), what is worn per slot and ea
 `character.open`, `piece.wear` (replaces what its slot held), `piece.remove`, `shape.set` (0–1; 0 is rest) — each
 refuses with a reason and changes nothing when it can't apply or would change nothing. Server: packages are read-only —
 a list, a manifest (checked), and only the files a manifest lists.
+**3b built 2026-12-13 (with a first panel, so Joey can try it).** `../../packages/app/src/dress.ts`: a piece's skinned
+meshes get a skeleton of the body's bones by joint name, keeping their own inverse binds, and its own joints move under
+the body joint the package names; the skin under worn garments is hidden by reading each mask at every triangle's UV
+centre — the kept triangles written into the skin's one index buffer with the draw range cut to them (a new index per
+change would stay held by the WebGPU renderer, three.js r187 `Geometries`); face shapes set by name on every mesh that
+has them. `character-view.ts` brings the view in line with the project (loads once, drops late answers). The panel:
+open a character package; a list per slot; a slider per shape (one command on release); worn test-only pieces named in
+a red "TEST ONLY — never for a game" note. Gates: the build now also checks each mask per triangle (Blender's own
+triangulation, the one the glTF exporter writes); **the load test** (`dress.packages.test.ts`, run by the packager on
+every package): each piece bound to its body deforms as on its own skeleton under a pose bending shoulders, elbows,
+neck, spine and the hair chain — 20 of 20 within 1e-5 m; with the binding planted wrong, all 20 fail by 19–42 cm.
+Not yet: export refusing test-only pieces (export arrives with build step 2c); the hair chain stays at rest until 3c.
 
 **Piece 2b built 2026-12-13 — two hairstyles of our own** (`../../tools/characters/build_human_base_hair.py`,
 settings under `hair` in `human_base.json`): `crop`, the head's surface above a hairline made into one closed solid,

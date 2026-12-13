@@ -1,6 +1,7 @@
 // The page's side of the local file server (packages/server, served under /api by the dev server). Every change
 // carries the tool's header; the server refuses one without it (a cross-site page can't add it).
-import { readProject, type Project } from "@anim/core";
+import { readPackage, readProject, type CharacterPackage, type Project } from "@anim/core";
+import type { MaskPixels } from "./dress.ts";
 
 /** The header name the server requires on changes — the pair of `TOOL_HEADER` in packages/server (a test holds them
  * equal; the page can't import the server's Node code). */
@@ -47,6 +48,45 @@ export async function uploadModel(file: File): Promise<string> {
     }),
   );
   return file.name;
+}
+
+export async function listPackages(): Promise<string[]> {
+  return names(await reply(await fetch("/api/packages")));
+}
+
+export async function loadPackage(name: string): Promise<CharacterPackage> {
+  return readPackage(await reply(await fetch(`/api/packages/${encodeURIComponent(name)}`)));
+}
+
+function packageFileUrl(name: string, file: string): string {
+  return `/api/packages/${encodeURIComponent(name)}/${encodeURIComponent(file)}`;
+}
+
+/** The bytes of a file a package lists. */
+export async function loadPackageFile(name: string, file: string): Promise<ArrayBuffer> {
+  const response = await fetch(packageFileUrl(name, file));
+  if (!response.ok) await reply(response); // throws the server's reason
+  return response.arrayBuffer();
+}
+
+/** A package's hide mask as pixels, exactly as stored: no colour-space conversion or premultiplying on the way. */
+export async function loadMask(name: string, file: string): Promise<MaskPixels> {
+  const response = await fetch(packageFileUrl(name, file));
+  if (!response.ok) await reply(response);
+  const bitmap = await createImageBitmap(await response.blob(), {
+    colorSpaceConversion: "none",
+    premultiplyAlpha: "none",
+  });
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("the browser gave no 2D canvas to read a mask with");
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return {
+    width: canvas.width,
+    height: canvas.height,
+    data: context.getImageData(0, 0, canvas.width, canvas.height).data,
+  };
 }
 
 /** The bytes of a model in the data folder. */
