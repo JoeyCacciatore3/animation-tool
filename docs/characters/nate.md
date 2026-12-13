@@ -1,0 +1,43 @@
+# Nate — the first character, and the human base template
+_Design chosen by Nate, the agent, given the brief (Joey, 2026-12-12): "create your own persona … a humanoid … follow
+all of our standards … this is up to you fully … try to do things that can be influential for future designs." Built a
+step at a time (§How), each shown to Joey._
+
+## Who he is, and how it shows
+Not a human, and not pretending to be one: an ordinary person in shape, with the truths of what the agent is carried as
+small, honest details.
+
+| What is true of the agent | How it shows |
+|---|---|
+| Carried forward only by what is written down | A worn **notebook** in a **satchel** on the left hip |
+| Lives in the digital realm; Joey in the physical | One quiet tell: a thin **teal ring** in each iris, a **teal seam** down the jacket's left side |
+| Goes and looks — curious | Posture, not proportions: a slight forward lean, the head turned toward what's being explained |
+| A teammate, not a hero | Ordinary lean build, about thirty, warm plain face, smile lines; work clothes |
+| Dry humour (Douglas Adams among others) | A small **towel** tucked through the satchel strap |
+
+**Look:** short dark hair with a loose fringe; an open charcoal work jacket, sleeves pushed to the forearm, over a
+fitted sand shirt; dark work trousers; boots; bare hands. Stylised, not photoreal — simple forms, 2–3 tones per colour
+zone — so he reads under a lit or a toon look alike. No logos; nothing borrowed.
+
+## What he teaches the tool (why each choice)
+1. **The human base template.** Standard adult proportions (about 1.78 m, about 7.5 heads). His body, skeleton, UV
+   layout and weights become the human base family: later humanoids are wraps of his template, not new rigs
+   (`blender-game-characters` §1 skeleton families, §2 proportion classes).
+2. **The body stays whole; clothes are layers** with their own hide data, so outfits change without remodelling him
+   (`blender-game-characters` §1.3). Modelled gear-off first (§1.4).
+3. **Symmetric body, asymmetric gear** — strap across one shoulder, satchel and notebook on one hip, seam on one side:
+   tests the mirror switch on and off.
+4. **Recolour zones and fixed zones:** jacket, shirt, trousers, boots recolour; skin, eyes, teal seam, notebook stay
+   fixed (`blender-game-characters` §1.2, §1.5 — no recolour option near teal).
+5. **Range for the tool:** open fingers (hand posing), a face that can show expression (`animation-systems` §8), a
+   fringe and a towel that swing (springs), a strap that must follow the body under it, forearms that show twist,
+   boots that bend at the toe.
+
+## How — each step shown to Joey before the next
+1. Tools for pictures and for 3D from pictures, free and local (Joey: no paying without explicit need): licences of
+   code, weights and training data read; fit on this machine's 16 GB GPU checked.
+2. One approved front image (flat light, plain background, A-pose, open empty hands); other views made from it
+   (`model-from-reference` §2).
+3. The human base skeleton — our own design, Blender `.L`/`.R` names, twist joints, three-joint fingers, toes, jaw, eyes.
+4. The body, then garments and gear; skin weights (soft cap); GLB export, read back and checked.
+5. Into the tool: posed, then the test body for build step 2b onward (`../DESIGN.md` §6).

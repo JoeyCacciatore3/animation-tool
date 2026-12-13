@@ -10,6 +10,7 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
 | `docs/research.md`              | everything read so far, with sources: skeleton families, how studios make lifelike motion, capture, existing tools, posing, editing tools, engines, faces |
 | `docs/DESIGN.md`                | the proposed design — a draft until Joey approves it; its §7 holds his answers                                                                            |
 | `docs/development.md`           | how the code will be built, checked and committed; what a public repository means                                                                         |
+| `docs/characters/nate.md`       | the first character — Nate's design, what each choice teaches the tool, and how he's built; the human base template                                       |
 | skill `animation-systems`       | the general machinery (rotations, curves, transitions, IK, foot locking, loops, skinning, ragdolls, faces) — any project                                  |
 | `~/Desktop/mesh2motion-library` | a CC0 reference library of rigs and clips, studied only                                                                                                   |
 
