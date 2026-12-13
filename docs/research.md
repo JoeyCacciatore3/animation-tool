@@ -347,6 +347,41 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   onto the light mesh (Blender's baker, free), and measure the light mesh's distance to the source so "efficient" is a
   number.
 
+## 3l. A base topology for the human template — MakeHuman's hm08 (read and measured 2026-12-13)
+Joey (2026-12-13): build the rig right from the beginning for changing hair, mouth open and closed, eyes open and
+closed, and changing clothes. Three of the four are decided by the mesh's structure, and Nate's clean-v1 is a fused
+clothed statue (hair, tee and shorts in one surface; no scalp, body under the clothes, mouth or eye openings). An
+automatic remesher can't give a family template its face rings or shared topology (`blender-game-characters`
+`references/uv-zones-and-joint-fitting.md` §4), so the template is authored or taken from an open base mesh.
+- **Licence ✓** (read in the files, not only the FAQ): MakeHuman's `LICENSE.md` and MPFB's `LICENSE.md` — the base mesh,
+  proxies, targets, textures, clothes (MHCLO), rigs, poses, expressions and mesh JSON are **CC0 1.0**; program code
+  AGPL (MakeHuman) / GPL-3 (MPFB); "no claim whatsoever" over output. `base.obj`'s own header: "explicitly released as
+  CC0 in september 2020" by its copyright holders. We read the data with our own scripts; their code is not run.
+- **What hm08 is** (measured, MPFB `0bf1118c`, `src/mpfb/data/3dobjs/base.obj`, a shallow clone in
+  `~/ai-tools/downloads/mpfb2-src`): 19,158 vertices, 18,486 quads (all quads). **Body**: 13,380 vertices, 13,378
+  quads, one closed piece, no open edges, no non-manifold edges, genus 0; mirror map for every vertex (9,402 left,
+  9,402 right, 354 on the middle — MPFB docs `mesh_metadata.md`). **Helper geometry** (build-time only): eyes (70
+  quads each), eyelashes, upper and lower teeth (48 each), tongue (224), hair (198 — a fitting shell for hairstyles),
+  tights (2,650) and skirt (684 — fitting shells that clothes follow instead of the legs), genital, and **125 joint
+  cubes** (6 quads each) from which rigs place their joints (MPFB docs `rig.md`, strategies CUBE/VERTEX/MEAN/XYZ) — so
+  the skeleton follows any reshaping of the body.
+- **Seen on renders** (Blender 5.3.1 Workbench, a mid-plane cut): bald head; eye openings with lids round separate
+  eyeballs set in sockets; lips leading into a closed **mouth bag** inside the body, with teeth and tongue as separate
+  pieces in it. Renders and the one-off inspection scripts: `animation-tool-data/research/makehuman-hm08/`.
+- **How it carries pieces (MHCLO, MPFB docs `mhclo.md`)**: every child mesh — clothes, hair, eyes, eyebrows,
+  eyelashes, teeth, tongue, lower-detail body proxies — stores each vertex as one base vertex, or three base vertices
+  with barycentric weights plus an offset; reshaping the body carries every piece with it (the shared-surface fit of
+  `garments-and-gear.md` §4). Each piece lists the body vertices it hides (`delete_verts`) — by index, so for shipping
+  it becomes a UV-space mask (`garments-and-gear.md` §3).
+- **Its rigs** (MPFB `rigs/`): `default` 163 bones, **60 under the head** (jaw, 11 tongue, lips `oris*`, lids
+  `orbicularis*`, brows `oculi*`, cheeks `levator*`/`risorius*`, `temporalis*`, eyes) — the face moved by bones;
+  `game_engine` 53 bones in Unreal mannequin names, **no face bones**; `mixamo_unity` 64 (jaw and eyes); Rigify
+  `human` 185 (81 face). The asset pack's expressions are not in the repository (`data/expressions/` is empty) — not
+  read.
+- **Open** ⚠: the triangle budget (the body alone is ~26.8k triangles; no budget measured yet); hm08's realistic
+  proportions against Nate's stylised ones (wrap onto his shape, the image-to-3D mesh as the fit target); the face
+  method (bones, morphs or both) for glTF and three.js; where a swappable piece's own bones live (hair springs).
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
