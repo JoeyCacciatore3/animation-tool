@@ -72,22 +72,29 @@ section {
 
 .row {
   display: flex;
+  align-items: center;
   gap: var(--space);
 }
 
-.row > input,
+.row > input:not([type="checkbox"]),
 .row > select {
   flex: 1;
   min-width: 0;
 }
 
-/* A button's label stays on one line; the row's input or list gives way instead. */
+/* A button's label stays on one line; the row's input or list gives way instead, and a row of buttons alone wraps
+   when they don't fit the panel. */
 .row > button {
   white-space: nowrap;
 }
 
+.row:not(:has(> input, > select)) {
+  flex-wrap: wrap;
+}
+
+/* A checkbox keeps the browser's own box: the field styling below is for text, numbers and lists. */
 button,
-input,
+input:not([type="checkbox"]),
 select {
   min-height: 28px;
   padding: 0 var(--space);

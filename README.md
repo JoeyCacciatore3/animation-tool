@@ -4,8 +4,11 @@ Our own tool for rigging and animating characters and creatures, for any game we
 design in draft (`docs/DESIGN.md`); build step 1 done (2026-12-12) — open a rigged .glb, pick joints, turn them,
 undo and redo, save and open projects; step 2 built (2026-12-13) — clips with keys and layers on a timeline, GLB
 export, mirror, and posing by dragging a hand, foot or the hips with pinned feet; chains longer than two joints
-next.** Run it: `pnpm install`, then `pnpm dev` → http://127.0.0.1:5180; your files
-go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
+next.** Run it: the **Animation Tool** icon on the desktop (`~/Desktop/animation-tool.desktop` runs
+`tools/launcher/launch.sh`) opens it in its own window and stops everything when that window closes; log in
+`~/.cache/animation-tool/launcher.log`. Or by hand: `pnpm install`, then `pnpm dev` → http://127.0.0.1:5180 (only one
+of the two at a time — they share the port). Your files go to `~/Desktop/animation-tool-data`. Check everything:
+`pnpm check`.
 
 | File                            | Holds                                                                                                                                                     |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

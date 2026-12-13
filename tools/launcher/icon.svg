@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The tool's view: a posed skeleton's bones and joint dots on its dark background; the raised hand is picked. -->
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="#1d2024"/>
+  <g stroke="#9aa3ad" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M128 132 L128 92 L128 70"/>
+    <path d="M128 92 L98 100 L82 132"/>
+    <path d="M128 92 L156 82 L176 52"/>
+    <path d="M128 132 L108 172 L100 214"/>
+    <path d="M128 132 L150 168 L178 196"/>
+  </g>
+  <g fill="#9aa3ad">
+    <circle cx="128" cy="52" r="16"/>
+    <circle cx="128" cy="92" r="9"/>
+    <circle cx="128" cy="132" r="10"/>
+    <circle cx="98" cy="100" r="8"/>
+    <circle cx="82" cy="132" r="8"/>
+    <circle cx="156" cy="82" r="8"/>
+    <circle cx="108" cy="172" r="8"/>
+    <circle cx="100" cy="214" r="8"/>
+    <circle cx="150" cy="168" r="8"/>
+    <circle cx="178" cy="196" r="8"/>
+  </g>
+  <circle cx="176" cy="52" r="12" fill="#e0a03a"/>
+</svg>
