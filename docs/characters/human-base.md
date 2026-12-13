@@ -150,6 +150,9 @@ over the trousers' outer surface where they overlap, as well as over the skin. T
 thickness" shot a tee vertex 23 cm out where faces nearly fold back — a gate now fails any point moved more than 1.5×
 the thickness (proved on that setting). Renders, all five bodies, posed: no cut-through at the waist, tops hang as
 cloth. Placeholders judged on renders: the hang sector, span rounds, thicknesses.
+**Armour waits for a game** (Joey, 2026-12-13: "Id focus on more specific details such as animations and altering
+our designs when needed"): rigid pieces (helmet, bracer, pauldron as a rigid blend — garments reference §5) are built
+when a game needs them, not as test pieces now; the focus moves to animation (DESIGN §6 step 2).
 
 **Piece 3 — into our tool, in four steps (Joey, 2026-12-13: "Start"):** 3a the character as data, 3b seeing it, 3c
 springs running, 3d the panel. **3a built 2026-12-13.** A **character package** per test body
