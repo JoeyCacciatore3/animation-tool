@@ -1,7 +1,7 @@
-# The human base — DRAFT for Joey (2026-12-13)
+# The human base (Joey approved the outline 2026-12-13: "Proceed as you recommend based on our new ideas")
 _The template every normal human is built on; Nate is its first member (`nate.md`). From research `../research.md`
-§3l–§3m and Joey's decisions (research §4, README). Every line marked ⚠ is a proposal until Joey approves it; the
-rest is decided or measured. When approved, the numbers and names move into one config file the build scripts read
+§3l–§3m and Joey's decisions (research §4, README). Lines still marked ⚠ are proposals; the rest is decided or
+measured. When approved, the numbers and names move into one config file the build scripts read
 (`blender-game-characters` §1)._
 
 ## 1. What it must do (Joey, 2026-12-13)
@@ -18,21 +18,20 @@ material as the base, no paid assets.
 - **Shape:** hm08's CC0 shape targets reshape it into each person; Nate is then wrapped onto his own shape (clean-v1 is
   the target). One topology for everyone, so UVs, weights, face shapes and every carried piece stay valid. ⚠
 - **Rest pose:** hm08's A-pose (upper arms ~50° below horizontal, elbows slightly bent, legs ~8° apart — measured
-  from its joint cubes). One rest pose for the whole family (`animation-systems` §1). ⚠
+  from its joint cubes). One rest pose for the whole family (`animation-systems` §1).
 - **Units:** metres; Nate about 1.78 m (hm08 as shipped is 1.67 m).
 - **Triangle budget: open** — no game chosen, so no device to measure on. Full hm08 detail (~26.8k body triangles)
   until a budget exists; lighter versions are a later step that must keep the face and joint loops.
 
-## 3. The skeleton ⚠
+## 3. The skeleton
 - **Core: the Unreal mannequin layout, 53 joints, with its names** — the layout MakeHuman's `game_engine` rig and
   Quaternius's packs share joint for joint (research §3l), so clips retarget by name to the widest set of tools:
   `root` (on the ground, for root motion) → `pelvis` → `spine_01..03` → `neck_01` → `head`; per side `clavicle`,
   `upperarm`, `lowerarm`, `hand`, three joints per finger (`thumb`, `index`, `middle`, `ring`, `pinky` `_01..03`);
   `thigh`, `calf`, `foot`, `ball`. Side suffix `_l`/`_r` — Blender's mirror tools read it (its manual: an underscore
   and lower-case l/r is a valid pair).
-- **Face joints: open** — the face moves by shapes only (§4), so VRM's optional `jaw`, `eye_l`, `eye_r` would sit
-  unused: kept for a later glance or jaw without re-exporting every body and piece, or dropped to keep the skeleton
-  lean. Joey's call.
+- **No face joints** — the face moves by shapes only (§4). Characters are built by script from one config, so a joint
+  added later is a rebuild, and clips never keyed a joint that didn't exist.
 - **Twist joints:** extra children of the upper arm, forearm, thigh and calf, their rotation baked into every clip;
   how many is set by a roll test on our mesh (skill `blender-game-characters`, its limb-twist reference §3), not chosen
   now.
@@ -40,25 +39,26 @@ material as the base, no paid assets.
 - **Mapped once to VRM's humanoid names** (`hips`, `leftUpperArm` …) as a table, for tools that read VRM.
 - Gameplay points (hand, weapon, tool, bow — DESIGN §3) wait for the first game.
 
-## 4. Face ⚠ (decided in outline by Joey, 2026-12-13 — research §4)
+## 4. Face (Joey, 2026-12-13 — research §4): three shapes, `blink_l`, `blink_r`, `mouth_open`
+Shape names follow the joints' style; `_l`/`_r` is the character's own side.
 | Part | How it moves | Data |
 |---|---|---|
-| Eyeballs | **still — they look ahead** (Joey, 2026-12-13: eyes simple) | separate pieces, rigid on `head` (or an unused eye joint, §3); flat painted white, iris colour and pupil — no wet layers, reflections or lid-follow |
-| Lids | blink shapes `blinkLeft`, `blinkRight` (VRM names) | hm08's eye-closure targets — tested: clean closure, lashes follow |
+| Eyeballs | **still — they look ahead** (Joey, 2026-12-13: eyes simple) | separate pieces, rigid on `head`; flat painted white, iris colour and pupil — no wet layers, reflections or lid-follow |
+| Lids | `blink_l`, `blink_r` | hm08's eye-closure targets — tested: clean closure, lashes follow |
 | Lashes and brows | lashes ride the lid shapes; brows painted on the skin | — |
-| Mouth | shape `mouthOpen` (Joey, 2026-12-13: "Even jaw may be too much") — used short of full, which reads as a yell | hm08's mouth-open target — tested: the lower teeth and tongue go with it, nothing pokes through |
+| Mouth | shape `mouth_open` (Joey, 2026-12-13: "Even jaw may be too much") — used short of full, which reads as a yell | hm08's mouth-open target — tested: the lower teeth and tongue go with it, nothing pokes through |
 | Teeth | upper still; lower carried by the mouth shape | hm08 helper pieces, rigid on `head` |
 | Tongue | **static**, carried by the mouth shape | no joints or shapes of its own |
 | Talking, emotions | later, only when needed: a few clear, readable shapes | each ~0.46 MB of GPU memory per distinct body in three.js r187; the three above ~1.4 MB |
 
-## 5. Hair ⚠
+## 5. Hair
 One solid sculpted piece per style, on `head`. Long locks add a spring chain: the style's file carries the shared
 skeleton plus its own chain joints under `head` and the spring settings (VRMC_springBone's data: stiffness, gravity,
 drag, hit radius); the body carries the colliders once (head sphere, neck and chest capsules) for every style. Springs
 run at a fixed step. Under headgear, the hair is cut by the headgear's cover volume (skill `blender-game-characters`, its garments
 reference §6).
 
-## 6. Clothes and gear ⚠
+## 6. Clothes and gear
 - The body stays whole; each garment is its own mesh on the same skeleton, weights copied from the body, a hide mask
   in the body's UV space for the skin it covers, an integer layer, and a squash shape for inner layers (skill
   `blender-game-characters`, its garments reference §1–3). **The body's UVs freeze when the first garment exists.**
@@ -66,11 +66,23 @@ reference §6).
   of that slot keep its fixed zones (waist, ankle, collar) so any top works with any bottom (§8 there).
 - A piece with joints of its own (a coat tail) works like hair (§5), its chain under the nearest core joint.
 
-## 7. First build — rough, every feature present ⚠
+## 7. First build — rough, every feature present (approved 2026-12-13)
 Before any polish: hm08 at Nate's height with the skeleton above; blink and mouth shapes; plain painted eyeballs; two
 hairstyles (one short and rigid, one with a spring chain); two tops and one bottom with hide masks. Exported to GLB,
 read back and checked (joint names and rest, `mesh.weights` all zero, hide masks), then loaded in our tool: swap hair,
 swap tops, blink, open the mouth, play a test pose. What breaks is fixed and written down before step 8.
+
+In three pieces, each shown to Joey: (1) the body, (2) two hairstyles and two tops, (3) loading it all in our tool.
+**Piece 1 built 2026-12-13** — `../../tools/characters/build_human_base.py` with `human_base.json` (every tunable value),
+review renders by `render_human_base.py`; output in `~/Desktop/animation-tool-data/characters/human-base/rough-v1/`
+(its build.json holds the metrics). hm08 scaled uniformly to 1.78 m; 53 joints from its joint cubes; MakeHuman's
+`game_engine` weights, soft-capped to 4 (608 vertices were over); shapes `blink_l` (186 vertices), `blink_r` (186),
+`mouth_open` (1,328); 14,136 vertices, 28,044 triangles (body 26,756); one mesh, one skin, 7 materials. The GLB is
+read back and gated: joint names, shape names, zero default weights, at most 4 influences, weights summing to 1 within
+storage rounding. Renders: the test pose bends shoulder, elbow, hip and knee cleanly; `blink_l` closes the character's
+own left eye. Seen and open: the raw hm08 body is MakeHuman's neutral (between male and female) — the male shape comes
+with Nate's shaping (§8); the lash strips, flat dark, read as a heavy black band; the eyeballs' 70 faces make the
+painted iris coarse; the mouth's inside is skin-coloured (hm08 marks no mouth group — colour zones in §8).
 
 ## 8. Then
 Nate's real shape (wrap onto clean-v1), weights with the soft cap, twist roll test, UV-based colour zones and textures,

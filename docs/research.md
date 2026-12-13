@@ -469,12 +469,11 @@ automatic remesher can't give a family template its face rings or shared topolog
 - **Decided — eyes simple too** (Joey, 2026-12-13: "Even things like eyes may be better done simply. These details
   often take too much time and never look great and are not always noticeable."): a flat painted eye (white, iris
   colour, pupil); no wet layers, reflections, lid-follow or gaze animation — the eyes look ahead. The blink stays (it
-  works as it is). The two eye joints stay in the skeleton, unused, because adding joints later means re-exporting
-  every body and piece ⚠.
+  works as it is).
 - **Decided — the mouth as a shape, the face as three shapes** (Joey, 2026-12-13: "Even jaw may be too much no?", then
   the rule "readable over detailed", README): mouth open and close by hm08's `mouth-open` shape (tested: teeth and
   tongue follow), not a jaw joint — no face weights to paint. The face is blink left, blink right, mouth open (~1.4 MB
-  per distinct body in three.js r187). Emotions later as a few clear, readable shapes. Whether the skeleton keeps
-  `jaw`, `eye_l`, `eye_r` unused is open ⚠.
+  per distinct body in three.js r187). Emotions later as a few clear, readable shapes. No face joints in the skeleton
+  (Joey, 2026-12-13, "Proceed as you recommend": a joint added later is a scripted rebuild) — `human-base.md`.
 - **Not decided:** the games (so the device and the triangle budget), the family list, capture from video (free,
   commercial-use tools only).

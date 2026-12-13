@@ -1,0 +1,44 @@
+{
+  "description": "The human base, rough first build (docs/characters/human-base.md §7). Read by build_human_base.py.",
+  "source": {
+    "mpfb_data": "~/ai-tools/downloads/mpfb2-src/repo/src/mpfb/data",
+    "mpfb_commit": "0bf1118c5918b60c6f86c7ad7f05fa3cf1012613",
+    "licence": "CC0 1.0 (MPFB LICENSE.md, base.obj header) — read 2026-12-13",
+    "rig": "rigs/standard/rig.game_engine.json",
+    "weights": "rigs/standard/weights.game_engine.json",
+    "expression_units": "targets/expression/units/caucasian"
+  },
+  "height_m": 1.78,
+  "height_note": "Rough build: hm08 scaled uniformly to Nate's height; his own shape comes in human-base.md §8.",
+  "pieces": {
+    "body": "skin",
+    "helper-l-eye": "eye",
+    "helper-r-eye": "eye",
+    "helper-upper-teeth": "teeth",
+    "helper-lower-teeth": "teeth",
+    "helper-tongue": "tongue",
+    "helper-l-eyelashes-1": "lashes",
+    "helper-l-eyelashes-2": "lashes",
+    "helper-r-eyelashes-1": "lashes",
+    "helper-r-eyelashes-2": "lashes"
+  },
+  "shapes": {
+    "blink_l": ["eye-left-closure"],
+    "blink_r": ["eye-right-closure"],
+    "mouth_open": ["mouth-open"]
+  },
+  "influence_cap": 4,
+  "colours_srgb": {
+    "skin": [0.82, 0.68, 0.58],
+    "eye_white": [0.93, 0.93, 0.9],
+    "iris": [0.32, 0.22, 0.14],
+    "pupil": [0.05, 0.05, 0.05],
+    "teeth": [0.95, 0.93, 0.85],
+    "tongue": [0.75, 0.33, 0.33],
+    "lashes": [0.08, 0.06, 0.05]
+  },
+  "colours_note": "Placeholders for the rough build; real colour zones come with UVs and textures (human-base.md §8).",
+  "eye_paint_deg": { "iris": 30, "pupil": 12 },
+  "eye_paint_note": "Placeholder half-angles from the eye's forward axis, set by looking at renders, not by a source.",
+  "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v1"
+}
