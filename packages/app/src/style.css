@@ -1,18 +1,37 @@
-/* A working tool's panel (skill frontend-design, System UI register): dense, quiet, one accent — the picked joint,
-   the same amber as its dot in the view. The system's own UI font: the tool runs on this machine with nothing fetched,
-   and no font file to licence. Contrast of every text colour on its surface ≥ 4.5:1 (WCAG AA). */
+/* A working tool for long sessions (skill frontend-design, System UI register; docs/DESIGN.md §5a): dense, quiet,
+   one accent — the picked joint, the same amber as its dot in the view — and the character centre stage. Typeface
+   Geist, bundled (SIL OFL 1.1, fonts/Geist-OFL-1.1.txt): nothing fetched from the network. Contrast of every text
+   colour on its surface ≥ 4.5:1 (WCAG AA). */
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
 :root {
+  --bg: #141619;
   --surface: #1d2024;
-  --panel: #24282d;
-  --border: rgb(255 255 255 / 0.12);
+  --panel: #1d2024;
+  --raised: #262a2f;
+  --hover: #2e3339;
+  --border: rgb(255 255 255 / 0.09);
   --text: #e6e8eb;
-  --muted: #a5acb5;
+  --muted: #a3aab3;
   --accent: #e0a03a;
+  --pin: #4fa3e0;
   --danger: #ff8a80;
   --space: 0.5rem;
   color-scheme: dark;
   font:
-    13px/1.4 system-ui,
+    13px/1.4 "Geist",
+    system-ui,
     sans-serif;
 }
 
@@ -26,91 +45,231 @@ body {
   height: 100%;
 }
 
+/* The frame: top bar, the side panels around the view, the status bar. The panel widths are the shell's (dragged). */
 body {
   display: grid;
-  grid-template-columns: 16.5rem 1fr;
-  background: var(--surface);
+  grid-template:
+    "top top top" 40px
+    "left view right" 1fr
+    "status status status" 26px
+    / var(--left-width, 232px) 1fr var(--right-width, 288px);
+  background: var(--bg);
   color: var(--text);
   overflow: hidden;
 }
 
-/* The panel scrolls when its sections outgrow the window (a character, a clip and its layers do on a 900 px one). */
-.panel {
+/* A workspace shows only what its task needs; the Character workspace has no skeleton panel. */
+body[data-workspace="character"] [data-for]:not([data-for~="character"]),
+body[data-workspace="pose"] [data-for]:not([data-for~="pose"]),
+body[data-workspace="animate"] [data-for]:not([data-for~="animate"]) {
+  display: none;
+}
+body[data-workspace="character"] {
+  grid-template-columns: 0 1fr var(--right-width, 288px);
+}
+body[data-panels="hidden"] {
+  grid-template-columns: 0 1fr 0;
+}
+body[data-panels="hidden"] .side {
+  display: none;
+}
+
+/* —— Top bar —— */
+.top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 650;
+  margin-right: 10px;
+}
+.spacer {
+  flex: 1;
+}
+.menu-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.menu-button:hover:not(:disabled) {
+  color: var(--text);
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin-left: 16px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--bg);
+}
+.tab {
+  min-height: 26px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+.tab[aria-selected="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.project-name {
+  font-weight: 550;
+}
+.unsaved {
+  margin: 0 8px 0 6px;
+  color: var(--accent);
+}
+.icon {
+  min-width: 28px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+}
+
+/* —— Menus: popovers anchored under their buttons (light dismiss and Esc come with the popover) —— */
+.menu {
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  margin: 4px 0 0;
+  min-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+.menu button[role="menuitem"] {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.menu button[role="menuitem"]:hover:not(:disabled) {
+  background: var(--hover);
+}
+.menu hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.menu-label {
+  margin: 6px 4px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.menu .row {
+  margin: 0 4px 4px;
+}
+kbd {
+  font:
+    11px "Geist Mono",
+    ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+
+/* —— Side panels —— */
+.side {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: calc(var(--space) * 2);
-  padding: calc(var(--space) * 2);
-  background: var(--panel);
-  border-right: 1px solid var(--border);
   min-height: 0;
+  padding: calc(var(--space) * 1.5);
   overflow-y: auto;
+  background: var(--panel);
 }
-
-h1 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+.left {
+  grid-area: left;
+  border-right: 1px solid var(--border);
+}
+.right {
+  grid-area: right;
+  border-left: 1px solid var(--border);
+}
+/* The edge a panel is resized by: wide enough to grab, drawn only when pointed at or focused. */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+.left .resizer {
+  right: -3px;
+}
+.right .resizer {
+  left: -3px;
+}
+.resizer:hover,
+.resizer:focus-visible {
+  background: rgb(224 160 58 / 0.5);
 }
 
 h2,
 h3 {
   margin: 0 0 var(--space);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
-
 /* A part within a section (the clip's layers) stands a little apart from what is above it. */
 h3 {
   margin-top: var(--space);
 }
-
 section {
   display: flex;
   flex-direction: column;
   gap: var(--space);
 }
-
-/* Takes the panel's spare height, and never gives way below its content: the panel scrolls instead. */
-.grow {
-  flex: 1 0 auto;
+.empty p {
+  margin: 0 0 var(--space);
 }
 
+/* —— Controls —— */
 .row {
   display: flex;
   align-items: center;
   gap: var(--space);
 }
-
 .row > input:not([type="checkbox"]),
 .row > select {
   flex: 1;
   min-width: 0;
 }
-
 /* A button's label stays on one line; the row's input or list gives way instead, and a row of buttons alone wraps
    when they don't fit the panel. */
 .row > button {
   white-space: nowrap;
 }
-
 .row:not(:has(> input, > select)) {
   flex-wrap: wrap;
 }
-
 /* A labelled field inside a row shares the row's width rather than keeping its box's natural width. */
 .row > .row {
   flex: 1 1 0;
   min-width: 0;
 }
-
 /* A number field holds a few digits (frames, a weight) and keeps room for them in a row. */
 .row > input[type="number"] {
   flex: 0 0 5em;
 }
-
 /* A checkbox keeps the browser's own box: the field styling below is for text, numbers and lists. */
 button,
 input:not([type="checkbox"]),
@@ -118,41 +277,42 @@ select {
   min-height: 28px;
   padding: 0 var(--space);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
+  border-radius: 5px;
+  background: var(--raised);
   color: var(--text);
   font: inherit;
 }
-
-button:hover:not(:disabled) {
-  background: #2e3339;
+input:not([type="checkbox"], [type="range"]),
+select {
+  background: var(--bg);
 }
-
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--accent);
+}
 button:disabled,
 input:disabled,
 select:disabled {
   color: var(--muted);
   opacity: 0.6;
 }
-
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-/* STARTING VALUE: at least eight joints in view (15rem of the 13 px root font = 195 px; 24 px rows), judged by eye;
-   more where the panel has room. The list scrolls within it. */
+/* —— Skeleton —— */
+/* The list takes the panel's height and scrolls within it. */
 .joints {
+  flex: 1 1 0;
+  min-height: 8rem;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-y: auto;
-  min-height: 15rem;
-  flex: 1 1 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
 }
-
 .joints button {
   width: 100%;
   min-height: 24px;
@@ -164,50 +324,35 @@ select:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
 .joints button.picked {
   color: var(--accent);
-  background: rgb(224 160 58 / 0.12);
+  background: rgb(224 160 58 / 0.13);
   box-shadow: inset 2px 0 var(--accent);
 }
+.pin-mark {
+  color: var(--pin);
+  font-size: 10px;
+}
 
-.info,
-.status {
+.info {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   min-height: 1.4em;
 }
 
-.status.error {
-  color: var(--danger);
-}
-
-/* What a command refused or reported stays in view at the panel's foot, however far it is scrolled. */
-.status {
-  position: sticky;
-  bottom: calc(var(--space) * -2);
-  margin: 0 calc(var(--space) * -2) calc(var(--space) * -2);
-  padding: var(--space) calc(var(--space) * 2);
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-}
-
+/* —— Character —— */
 .character {
   display: flex;
   flex-direction: column;
   gap: var(--space);
-  margin-top: var(--space);
 }
-
 .character .row > span {
   flex: 0 0 5.5rem;
   color: var(--muted);
-  align-self: center;
 }
 
-/* Test pieces can't be mistaken for finished ones (Joey, 2026-12-13: test hair "is not something we can ever approve
-   for actual game quality"). */
+/* —— Clip —— */
 .track {
   position: relative;
 }
@@ -237,7 +382,8 @@ select:disabled {
 .frame {
   font-variant-numeric: tabular-nums;
 }
-
+/* Test pieces and borrowed clips can't be mistaken for finished, own work (Joey, 2026-12-13: test hair "is not
+   something we can ever approve for actual game quality"; borrowed clips labelled with source and licence). */
 .test-only {
   margin: 0;
   padding: calc(var(--space) / 2) var(--space);
@@ -248,18 +394,38 @@ select:disabled {
   font-weight: 600;
 }
 
-.unsaved {
-  color: var(--accent);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
+/* —— View and status bar —— */
 .view {
+  grid-area: view;
   position: relative;
   min-width: 0;
   min-height: 0;
 }
-
 .view canvas {
   display: block;
+}
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.status {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status.error {
+  color: var(--danger);
+}
+.hints {
+  color: var(--muted);
 }

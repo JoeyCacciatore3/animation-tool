@@ -77,4 +77,5 @@ of the two at a time — they share the port). Your files go to `~/Desktop/anima
 ---
 
 Copyright © 2026 Joey. All rights reserved. This repository is public to view; no licence is granted to copy,
-modify or distribute any part of it.
+modify or distribute any part of it. Third-party files bundled here keep their own licences: the Geist typeface
+(`packages/app/src/fonts/`, SIL Open Font License 1.1 — its text beside the fonts).

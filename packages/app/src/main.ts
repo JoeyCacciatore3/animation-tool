@@ -31,6 +31,7 @@ import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { CharacterView } from "./character-view.ts";
 import { h } from "./dom.ts";
 import { Timeline, previewPose } from "./timeline.ts";
+import { Shell } from "./shell.ts";
 import { Viewport, type GizmoMode } from "./viewport.ts";
 
 let history = new History(newProject());
@@ -55,8 +56,18 @@ const fail = (error: unknown): void => say(error instanceof Error ? error.messag
 const fileInput = h("input", { type: "file", accept: ".glb", hidden: true });
 const projectName = h("input", { type: "text", placeholder: "project name", "aria-label": "Project name" });
 const projectList = h("select", { "aria-label": "Open a saved project" });
-const undoButton = h("button", { type: "button", click: () => step("undo") }, "Undo");
-const redoButton = h("button", { type: "button", click: () => step("redo") }, "Redo");
+const undoButton = h(
+  "button",
+  { type: "button", class: "icon", "aria-label": "Undo", title: "Undo (Ctrl+Z)", click: () => step("undo") },
+  "↶",
+);
+const redoButton = h(
+  "button",
+  { type: "button", class: "icon", "aria-label": "Redo", title: "Redo (Ctrl+Shift+Z)", click: () => step("redo") },
+  "↷",
+);
+const projectLabel = h("span", { class: "project-name" });
+const jointFilter = h("input", { type: "search", placeholder: "Filter joints…", "aria-label": "Filter joints" });
 const resetJointButton = h("button", { type: "button", click: () => resetJoint() }, "Reset joint");
 const pinButton = h("button", { type: "button", click: () => togglePin() }, "Pin");
 const rotateButton = h(
@@ -86,7 +97,7 @@ const characterControls = h("div", { class: "character" });
 /** The character controls as last built, so a redraw that changes nothing leaves a slider being dragged alone. */
 let characterControlsKey = "";
 
-const viewHost = h("main", { class: "view" });
+const viewHost = h("main", {});
 const viewport = new Viewport(viewHost, {
   onPick: (joint) => pick(joint),
   onRotate: (joint, rotation, done) =>
@@ -109,87 +120,127 @@ const timeline = new Timeline({
 viewport.onFrame((seconds) => timeline.tick(seconds, drawnClip));
 const characterView = new CharacterView(viewport, () => draw(), fail);
 
-document.body.append(
-  h(
-    "aside",
-    { class: "panel" },
-    h("h1", {}, "Animation tool"),
-    h(
-      "section",
-      {},
-      h("h2", {}, "File ", unsaved),
-      h("button", { type: "button", click: () => fileInput.click() }, "Open model (.glb)…"),
-      fileInput,
-      h("div", { class: "row" }, projectName, h("button", { type: "button", click: () => void save() }, "Save")),
-      h("div", { class: "row" }, projectList, h("button", { type: "button", click: () => void open() }, "Open")),
-    ),
-    h(
-      "section",
-      {},
-      h("h2", {}, "Character"),
-      h(
-        "div",
-        { class: "row" },
-        packageList,
-        h("button", { type: "button", click: () => void openCharacter() }, "Open"),
-      ),
-      characterControls,
-    ),
-    h(
-      "section",
-      {},
-      h("h2", {}, "Edit"),
-      h(
-        "div",
-        { class: "row" },
-        undoButton,
-        redoButton,
-        h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose"),
-      ),
-      h("div", { class: "row", role: "group", "aria-label": "Gizmo" }, rotateButton, moveButton),
-      h(
-        "label",
-        { class: "row", title: "Every rotate or move also gives the other side the same change, mirrored" },
-        mirrorEdits,
-        h("span", {}, "Mirror edits"),
-      ),
-      h(
-        "div",
-        { class: "row", role: "group", "aria-label": "Mirror the pose" },
-        h("button", { type: "button", click: () => run("pose.mirror", { mode: "flip" }) }, "Flip pose"),
-        h(
-          "button",
+const noCharacter = h(
+  "div",
+  { class: "empty" },
+  h("p", {}, "No character open."),
+  h("p", { class: "info" }, "Open one to dress it and set its face; shaping its features comes here later."),
+  h("button", { type: "button", click: () => shell.openMenu(0) }, "Open a character…"),
+);
+const mirrorPose = (mode: string, label: string, title: string): HTMLButtonElement =>
+  h("button", { type: "button", title, click: () => run("pose.mirror", { mode }) }, label);
+
+// The window's frame and what goes in it (docs/DESIGN.md §5a). Built after everything `draw` reads.
+const shell = new Shell(
+  {
+    menus: [
+      {
+        label: "File",
+        items: [
+          { element: h("p", { class: "menu-label" }, "Open a project") },
           {
-            type: "button",
-            title: "The character's left side, mirrored onto its right",
-            click: () => run("pose.mirror", { mode: "left-to-right" }),
+            element: h(
+              "div",
+              { class: "row" },
+              projectList,
+              h("button", { type: "button", click: () => void open() }, "Open"),
+            ),
           },
-          "Left → right",
-        ),
-        h(
-          "button",
+          { element: h("p", { class: "menu-label" }, "Open a character") },
           {
-            type: "button",
-            title: "The character's right side, mirrored onto its left",
-            click: () => run("pose.mirror", { mode: "right-to-left" }),
+            element: h(
+              "div",
+              { class: "row" },
+              packageList,
+              h("button", { type: "button", click: () => void openCharacter() }, "Open"),
+            ),
           },
-          "Right → left",
-        ),
-      ),
-    ),
-    timeline.element,
-    h(
-      "section",
-      { class: "grow" },
-      h("h2", {}, "Joints"),
+          "separator",
+          { label: "Import a model (.glb)…", run: () => fileInput.click() },
+          "separator",
+          { element: h("p", { class: "menu-label" }, "Save as") },
+          {
+            element: h(
+              "div",
+              { class: "row" },
+              projectName,
+              h("button", { type: "button", "aria-keyshortcuts": "Control+S", click: () => void save() }, "Save"),
+            ),
+          },
+          { element: fileInput },
+        ],
+      },
+      {
+        label: "Edit",
+        items: [
+          { label: "Undo", keys: "Ctrl Z", run: () => step("undo"), enabled: () => history.canUndo },
+          { label: "Redo", keys: "Ctrl Shift Z", run: () => step("redo"), enabled: () => history.canRedo },
+          "separator",
+          { label: "Reset pose", run: () => run("pose.reset"), enabled: () => project().skeleton !== null },
+          {
+            label: "Flip pose",
+            run: () => run("pose.mirror", { mode: "flip" }),
+            enabled: () => project().skeleton !== null,
+          },
+        ],
+      },
+      {
+        label: "View",
+        items: [{ label: "Show or hide the side panels", keys: "Ctrl \\", run: () => shell.togglePanels() }],
+      },
+    ],
+    topRight: [projectLabel, unsaved, undoButton, redoButton],
+    left: h(
+      "aside",
+      { "data-for": "pose animate", "aria-label": "Skeleton" },
+      h("h2", {}, "Skeleton"),
+      jointFilter,
       jointList,
-      jointInfo,
-      h("div", { class: "row" }, resetJointButton, pinButton),
+    ),
+    view: viewHost,
+    right: h(
+      "aside",
+      { "aria-label": "Properties" },
+      h("section", { "data-for": "character" }, h("h2", {}, "Character"), noCharacter, characterControls),
+      h(
+        "section",
+        { "data-for": "pose animate" },
+        h("h2", {}, "Joint"),
+        jointInfo,
+        h("div", { class: "row" }, resetJointButton, pinButton),
+      ),
+      h(
+        "section",
+        { "data-for": "pose" },
+        h("h2", {}, "Pose"),
+        h("div", { class: "row", role: "group", "aria-label": "Gizmo" }, rotateButton, moveButton),
+        h(
+          "label",
+          { class: "row", title: "Every rotate or move also gives the other side the same change, mirrored" },
+          mirrorEdits,
+          h("span", {}, "Mirror edits"),
+        ),
+        h("div", { class: "row" }, h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose")),
+        h(
+          "div",
+          { class: "row", role: "group", "aria-label": "Mirror the pose" },
+          mirrorPose("flip", "Flip pose", "Each side takes the other's pose, mirrored"),
+          mirrorPose("left-to-right", "Left → right", "The character's left side, mirrored onto its right"),
+          mirrorPose("right-to-left", "Right → left", "The character's right side, mirrored onto its left"),
+        ),
+      ),
+      h("div", { "data-for": "animate" }, timeline.element),
     ),
     status,
-  ),
-  viewHost,
+    hints: {
+      character: "Ctrl+PageUp/PageDown switch workspace · Ctrl+\\ side panels",
+      pose: "Click a dot to pick · R rotate · G move · Esc clear · Ctrl+Z undo",
+      animate: "Space play · ← → frame · I key pose · R rotate · G move",
+    },
+  },
+  () => draw(),
 );
+jointFilter.addEventListener("input", () => draw());
 
 function project(): Project {
   return readProject(history.doc);
@@ -297,7 +348,9 @@ function draw(): void {
   timeline.draw();
   undoButton.disabled = !history.canUndo;
   redoButton.disabled = !history.canRedo;
-  unsaved.textContent = isUnsaved() ? "· unsaved" : "";
+  unsaved.textContent = isUnsaved() ? "● unsaved" : "";
+  projectLabel.textContent = savedName ?? (current.skeleton ? "untitled" : "");
+  noCharacter.hidden = current.character !== null;
 
   const joints = current.skeleton?.joints ?? [];
   const picked = joints.some((j) => j.name === viewport.picked) ? viewport.picked : null;
@@ -309,28 +362,31 @@ function draw(): void {
   pinButton.disabled = picked === null;
   pinButton.textContent = picked !== null && pinned.has(picked) ? "Unpin" : "Pin";
   pinButton.setAttribute("aria-pressed", String(picked !== null && pinned.has(picked)));
+  const filter = jointFilter.value.trim().toLowerCase();
   jointList.replaceChildren(
-    ...joints.map((joint) => {
-      const depth = depthOf(current, joint.parent);
-      const posed = joint.name in current.pose.rotations;
-      return h(
-        "li",
-        {},
-        h(
-          "button",
-          {
-            type: "button",
-            class: joint.name === picked ? "picked" : "",
-            style: `padding-left: ${0.5 + depth * 0.75}rem`,
-            "aria-pressed": joint.name === picked ? "true" : "false",
-            click: () => pick(joint.name),
-          },
-          joint.name,
-          posed ? " •" : "",
-          pinned.has(joint.name) ? " (pinned)" : "",
-        ),
-      );
-    }),
+    ...joints
+      .filter((joint) => filter === "" || joint.name.toLowerCase().includes(filter))
+      .map((joint) => {
+        const depth = depthOf(current, joint.parent);
+        const posed = joint.name in current.pose.rotations;
+        return h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: joint.name === picked ? "picked" : "",
+              style: `padding-left: ${0.5 + depth * 0.75}rem`,
+              "aria-pressed": joint.name === picked ? "true" : "false",
+              click: () => pick(joint.name),
+            },
+            joint.name,
+            posed ? " •" : "",
+            pinned.has(joint.name) ? h("span", { class: "pin-mark", title: "Pinned" }, " ◆") : "",
+          ),
+        );
+      }),
   );
   const joint = joints.find((j) => j.name === picked);
   const rotation = picked === null ? undefined : current.pose.rotations[picked];
@@ -562,10 +618,26 @@ async function refreshList(): Promise<void> {
 }
 
 window.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement) return;
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key.toLowerCase();
-  if (mod && key === "z") {
+  // Save works wherever the focus is, a field included; with no name yet the File menu opens at its name field.
+  if (mod && key === "s") {
+    event.preventDefault();
+    if (projectName.value.trim()) void save();
+    else {
+      shell.openMenu(0);
+      projectName.focus();
+    }
+    return;
+  }
+  if (event.target instanceof HTMLInputElement) return;
+  if (mod && (event.key === "PageUp" || event.key === "PageDown")) {
+    event.preventDefault();
+    shell.cycle(event.key === "PageUp" ? -1 : 1);
+  } else if (mod && event.key === "\\") {
+    event.preventDefault();
+    shell.togglePanels();
+  } else if (mod && key === "z") {
     event.preventDefault();
     step(event.shiftKey ? "redo" : "undo");
   } else if (mod && key === "y") {

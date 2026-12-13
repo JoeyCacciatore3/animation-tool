@@ -79,6 +79,32 @@ are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE
   timeline for Joey to judge (as his rule for the map tools: report instead of blocking — the-enclosure's
   AGENTS.md).
 
+## 5a. The interface (Joey's direction 2026-12-13; draft pictures shown — research §3n, §3o)
+- **A professional desktop app**, mouse and keyboard, the character centre stage. **Workspaces by task** — tabs
+  Character · Pose · Animate (Ctrl+PageUp/PageDown, as Blender): each shows only what its task needs (no timeline
+  in Pose). File, Edit and View menus; undo and redo, the project and its unsaved mark on the top bar; a status bar with
+  what just happened and the keys of what is under the pointer; **Search commands (F3)** runs any command by name.
+  Panels fixed at the sides, resizable and collapsible (Figma's measured result over floating panels). Typeface Geist
+  (SIL OFL 1.1, read 2026-12-13: may be bundled with software), icons Lucide (ISC, Feather-derived ones MIT; read).
+- **Focus on the picked joint** (Joey): once a joint is picked only it shows — the other dots and lines go — with a soft
+  glow on it; nothing big drawn over the character.
+- **The posing pad replaces the gizmo** (Joey: "nine different buttons … like a classic Nintendo", "a half circular
+  button … rotation", more buttons where they make sense): directions are **the character's own**, as anatomy and glTF
+  name them (+Y up, +Z its front, its own left and right — a character facing you has its left on your right). ▲▼ toward
+  head/feet, ◀▶ its left/right, diagonals both, Front/Back, two half-circle twist buttons (about the part's own length),
+  centre = press and drag freely. Rotate turns the joint so its far end goes that way; Move moves the point (the limb
+  follows by the solver). A button that can't apply greys out. Steps 1° / 5° / 15° and 0.5 / 2 / 10 cm (STARTING
+  VALUES); hold repeats, Shift fine, one undo step per hold; number pad as the pad, + − front/back, / * twist. A small
+  figure in the view turns with the character and shows its front and its L and R.
+- **Built in stages, each shown to Joey:** (1) the frame; (2) the pad with the legend, the glow and focus on the picked
+  joint; (3) the skeleton tree and the properties panel; (4) the timeline along the bottom; (5) command search.
+  **Stage 1 built 2026-12-13** (`app/src/shell.ts`): top bar — File (open a project or character, import a model,
+  save as), Edit (undo, redo, reset and flip pose; greyed when they can't apply), View (side panels, Ctrl+\), the tabs,
+  the project and its unsaved mark, undo and redo; side panels resized by dragging their edge or with the arrow keys,
+  widths, panels and workspace kept for the next session; status bar with the message and each workspace's keys;
+  Ctrl+S saves from anywhere. Character shows no skeleton panel; the clip controls stay in Animate's right panel until
+  stage 4. Menus are popovers anchored to their buttons (CSS anchor positioning — the tool runs in Chrome).
+
 ## 6. Order to build — each a step shown to Joey ⚠
 1. Core skeleton, pose and clip data; load a rigged glTF; draw it; commands with undo; save and open a project.
    **Built 2026-12-12** (clips wait for step 2, where keys arrive): the skeleton, forward kinematics, the project
