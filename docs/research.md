@@ -265,6 +265,25 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
 - **Rejected:** Hunyuan3D 2.x (its licence's Territory excludes the EU, UK and South Korea, output included —
   `model-from-reference` §2a); FLUX.1 [dev] (non-commercial).
 
+## 3k. From a dense generated mesh to an animation-ready one (read 2026-12-12, Joey: "tools to improve details or remove triangles more efficiently")
+- **What animation needs is edge loops**, not just fewer triangles: closed rings around eyes, mouth and joints, so a
+  bend doesn't pinch or fold (LCQRemesh's page: without loops "the lids and lips crease and fold"). Plain decimation
+  and plain quad remeshers don't make them.
+- **LCQRemesh** (2026, Apache-2.0, `github.com/3dlg-hcvc/lcqremesh` — read: README and project page): quads with
+  closed loops, enforced as constraints in the parameterisation; mirror-symmetric inputs meshed exactly symmetric; a
+  quad count as input. On 101 artist meshes: 36.0 % of the artist's loops (next best 26.0 %), best quad quality, and
+  closest to the artist's mesh under face rigs (normal error 4.0° vs 5.1–7.8°). Its better field comes from a VLM
+  (CrossLift, Gemini — paid); without it, AutoRemesher's field runs locally. **Not yet read:** the licences of
+  AutoRemesher, libQEx and its other dependencies.
+- **QuadriFlow** (Blender's Remesh → Quad; library BSD-3) and **QRemeshify** (QuadWild Bi-MDF in Blender, GPL-3 — a
+  tool licence, our output stays ours): even quads, guided by marked edges, few loops — scored barely above a random
+  grid on eyes and mouth in FlowTopo's evaluation. **FlowTopo** adds face loops with paid Meta APIs and says joint
+  loops are "not implemented yet". **TopGen** (2026 paper): learned layouts, more robust on AI-generated meshes —
+  code and licence not checked.
+- **Detail lives in textures, not triangles** (`blender-game-characters` §4): bake a normal map from the dense source
+  onto the light mesh (Blender's baker, free), and measure the light mesh's distance to the source so "efficient" is a
+  number.
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
