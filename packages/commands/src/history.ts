@@ -72,6 +72,18 @@ function setAt(doc: Json, path: Path, value: Json | undefined): Json {
   throw new Error(`path step ${JSON.stringify(key)} does not fit the value it reaches`);
 }
 
+/** Whether two documents hold the same values — the test for "changed since saved", since an undo back to the saved
+ * state builds a new document equal to the saved one, not the same object. Object key order doesn't count. */
+export function jsonEqual(a: Json | undefined, b: Json | undefined): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => jsonEqual(v, b[i]));
+  if (isObject(a) && isObject(b)) {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => k in b && jsonEqual(a[k], b[k]));
+  }
+  return false;
+}
+
 /** The document after `tx`: its changes in order. */
 export function apply(doc: Json, tx: Transaction): Json {
   return tx.changes.reduce((d, change) => setAt(d, change.path, change.after), doc);

@@ -1,4 +1,5 @@
 export {
+  angleBetween,
   fromScaledAngleAxis,
   quatAbs,
   quatExp,

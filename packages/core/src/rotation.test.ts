@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fromScaledAngleAxis, quatAbs, quatExp, quatLog, toScaledAngleAxis, type Quat } from "./rotation.ts";
+import {
+  angleBetween,
+  fromScaledAngleAxis,
+  quatAbs,
+  quatExp,
+  quatLog,
+  quatMul,
+  toScaledAngleAxis,
+  type Quat,
+} from "./rotation.ts";
 
 /** A seeded generator, so a failing case can be run again exactly. */
 function lcg(seed: number): () => number {
@@ -43,6 +52,20 @@ describe("rotation log and exp", () => {
       const v = toScaledAngleAxis(fromScaledAngleAxis([angle, 0, 0]));
       expect(Number.isFinite(v[0])).toBe(true);
       expect(v[0]).toBeCloseTo(angle, 12);
+    }
+  });
+
+  it("measures the turn between two rotations, not from no rotation", () => {
+    const rand = lcg(11);
+    for (let i = 0; i < 200; i += 1) {
+      const rest = randomUnitQuat(rand);
+      const angle = rand() * Math.PI;
+      const turned = quatMul(rest, fromScaledAngleAxis([0, angle, 0]));
+      expect(angleBetween(rest, turned)).toBeCloseTo(angle, 9);
+      expect(angleBetween(rest, rest)).toBeCloseTo(0, 12);
+      // −q is the same rotation: still the shorter way.
+      const negated: Quat = [-turned[0], -turned[1], -turned[2], -turned[3]];
+      expect(angleBetween(rest, negated)).toBeCloseTo(angle, 9);
     }
   });
 

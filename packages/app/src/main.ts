@@ -1,17 +1,18 @@
 // The page: a panel and the 3D view over one session — a History of the project and the list of commands that edit it.
-// Every button, key and drag runs a command; after each, everything shown is drawn again from the project
-// (docs/DESIGN.md §2).
-import { Commands, History } from "@anim/commands";
+// Every button, key and drag runs a command; after each, everything shown is drawn again from the project, the model
+// included (docs/DESIGN.md §2).
+import { Commands, History, jsonEqual } from "@anim/commands";
 import {
+  angleBetween,
   newProject,
   projectCommands,
   readGlb,
   readProject,
   skeletonFromGltf,
-  toScaledAngleAxis,
   type Project,
   type Skeleton,
 } from "@anim/core";
+import type { Object3D } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { listProjects, loadModel, loadProject, saveProject, uploadModel } from "./api.ts";
 import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
@@ -20,10 +21,15 @@ import { Viewport } from "./viewport.ts";
 
 let history = new History(newProject());
 let commands = new Commands(history, projectCommands);
-/** The document as last saved or opened — "unsaved" is any other. */
+/** The document as last saved or opened — "unsaved" is any document that differs from it. */
 let savedDoc = history.doc;
-let bound: BoundSkeleton | null = null;
-let shownModel: string | null = null;
+/** The name the project was last saved or opened as; null for a project never saved. */
+let savedName: string | null = null;
+/** The model drawn in the view, and the one being loaded to replace it. */
+let shown: { readonly model: string; readonly bound: BoundSkeleton } | null = null;
+let loading: string | null = null;
+/** A model that failed to load, so drawing doesn't ask for it again until the project names another. */
+let failedModel: string | null = null;
 
 const status = h("p", { class: "status", role: "status" });
 const say = (text: string, error = false): void => {
@@ -84,6 +90,25 @@ function project(): Project {
   return readProject(history.doc);
 }
 
+function isUnsaved(): boolean {
+  return !jsonEqual(history.doc, savedDoc);
+}
+
+/** True when nothing unsaved would be lost, or Joey agrees to lose it. */
+function mayDiscard(what: string): boolean {
+  return !isUnsaved() || window.confirm(`The project has unsaved changes. ${what} anyway and lose them?`);
+}
+
+/** Starts work on `doc` with a fresh undo history, as the state last saved under `name`. */
+function begin(doc: Project, name: string | null): void {
+  history = new History(doc);
+  commands = new Commands(history, projectCommands);
+  savedDoc = history.doc;
+  savedName = name;
+  projectName.value = name ?? "";
+  viewport.pick(null);
+}
+
 /** Runs a command; a refusal changes nothing and is said in the panel. */
 function run(name: string, args: Parameters<Commands["run"]>[1] = null): void {
   try {
@@ -113,17 +138,20 @@ function resetJoint(): void {
 /** Everything on screen, from the project. */
 function draw(): void {
   const current = project();
-  if (bound) applyPose(bound, current);
+  showModelOf(current);
+  if (shown && shown.model === current.model) applyPose(shown.bound, current);
   undoButton.disabled = !history.canUndo;
   redoButton.disabled = !history.canRedo;
-  unsaved.textContent = history.doc === savedDoc ? "" : "· unsaved";
+  unsaved.textContent = isUnsaved() ? "· unsaved" : "";
 
-  const picked = viewport.picked;
+  const joints = current.skeleton?.joints ?? [];
+  const picked = joints.some((j) => j.name === viewport.picked) ? viewport.picked : null;
+  if (picked !== viewport.picked) viewport.pick(null);
   jointList.replaceChildren(
-    ...(current.skeleton?.joints ?? []).map((joint) => {
+    ...joints.map((joint) => {
       const depth = depthOf(current, joint.parent);
       const posed = joint.name in current.pose.rotations;
-      const item = h(
+      return h(
         "li",
         {},
         h(
@@ -139,17 +167,16 @@ function draw(): void {
           posed ? " •" : "",
         ),
       );
-      return item;
     }),
   );
-  resetJointButton.disabled = picked === null || !(picked in current.pose.rotations);
+  const joint = joints.find((j) => j.name === picked);
   const rotation = picked === null ? undefined : current.pose.rotations[picked];
-  if (picked === null) jointInfo.textContent = current.skeleton ? "Click a joint dot or name to pick it." : "";
-  else if (!rotation) jointInfo.textContent = `${picked}: at rest`;
+  resetJointButton.disabled = rotation === undefined;
+  if (!joint) jointInfo.textContent = current.skeleton ? "Click a joint dot or name to pick it." : "";
+  else if (!rotation) jointInfo.textContent = `${joint.name}: at rest`;
   else {
-    const [x, y, z] = toScaledAngleAxis(rotation);
-    const degrees = (Math.hypot(x, y, z) * 180) / Math.PI;
-    jointInfo.textContent = `${picked}: turned ${degrees.toFixed(1)}° from no rotation`;
+    const degrees = (angleBetween(joint.restRotation, rotation) * 180) / Math.PI;
+    jointInfo.textContent = `${joint.name}: turned ${degrees.toFixed(1)}° from rest`;
   }
 }
 
@@ -161,33 +188,74 @@ function depthOf(current: Project, parent: number): number {
 
 const loader = new GLTFLoader();
 
-/** Loads `name` from the data folder into the view and returns its skeleton, read from the file by core and bound to
- * the bones three.js built from the same bytes. */
-async function showModel(name: string): Promise<BoundSkeleton> {
+/** `name` from the data folder: its skeleton read from the file by core, bound to the bones three.js built from the
+ * same bytes. */
+async function loadScene(name: string): Promise<{ scene: Object3D; bound: BoundSkeleton }> {
   const bytes = await loadModel(name);
   const skeleton = skeletonFromGltf(readGlb(new Uint8Array(bytes)).json);
   const gltf = await loader.parseAsync(bytes, "");
-  const next = bindSkeleton(skeleton, gltf.scene, gltf.parser.associations);
-  viewport.show(gltf.scene, next.bones);
-  bound = next;
-  shownModel = name;
-  return next;
+  return { scene: gltf.scene, bound: bindSkeleton(skeleton, gltf.scene, gltf.parser.associations) };
+}
+
+/** Brings the view's model in line with the project's: clears it, or loads the named one and draws again when it
+ * arrives — unless the project has moved on to another by then. */
+function showModelOf(current: Project): void {
+  const want = current.model;
+  if (want !== failedModel) failedModel = null;
+  if (want === shown?.model || want === loading || want === failedModel) return;
+  if (want === null) {
+    viewport.clear();
+    shown = null;
+    loading = null;
+    return;
+  }
+  loading = want;
+  loadScene(want).then(
+    ({ scene, bound }) => {
+      if (loading !== want) return;
+      loading = null;
+      viewport.show(scene, bound.bones);
+      shown = { model: want, bound };
+      const changed = skeletonChanges(project().skeleton, bound.skeleton);
+      if (changed.length > 0) say(`the model file no longer matches the project: ${changed.join(", ")}`, true);
+      draw();
+    },
+    (error: unknown) => {
+      if (loading !== want) return;
+      loading = null;
+      failedModel = want;
+      fail(error);
+    },
+  );
+}
+
+/** The project's joints the model file now has under another name or not at all, by node. */
+function skeletonChanges(saved: Skeleton | null, file: Skeleton): string[] {
+  const inFile = new Map(file.joints.map((j) => [j.node, j.name]));
+  return (saved?.joints ?? []).filter((j) => inFile.get(j.node) !== j.name).map((j) => `${j.name} (node ${j.node})`);
 }
 
 fileInput.addEventListener("change", () => {
   const file = fileInput.files?.[0];
   fileInput.value = "";
-  if (!file) return;
+  if (!file || !mayDiscard("Open a new model")) return;
   void (async () => {
     try {
       say(`opening ${file.name}…`);
+      const skeleton = skeletonFromGltf(readGlb(new Uint8Array(await file.arrayBuffer())).json);
       const name = await uploadModel(file);
-      const next = await showModel(name);
-      run("model.open", { model: name, skeleton: next.skeleton });
-      say(`${name}: ${next.skeleton.joints.length} joints`);
+      // A model is the start of a new project: run through the same command the agent uses, then kept as the
+      // starting state, so undo can't take the project back to no model.
+      const fresh = new History(newProject());
+      new Commands(fresh, projectCommands).run("model.open", { model: name, skeleton });
+      // The file may have replaced one of the same name: load it again rather than keep the old drawing.
+      if (shown?.model === name) shown = null;
+      begin(readProject(fresh.doc), null);
+      say(`${name}: ${skeleton.joints.length} joints`);
     } catch (error) {
       fail(error);
     }
+    draw();
   })();
 });
 
@@ -197,59 +265,49 @@ async function save(): Promise<void> {
     say("give the project a name first", true);
     return;
   }
+  // What was on screen when Save was pressed. Another project may be opened while the server answers: the save
+  // belongs to the session it started in, and is dropped or credited to it alone.
+  const session = history;
+  const doc = history.doc;
   try {
-    const doc = history.doc;
-    await saveProject(name, project());
+    const existing = await listProjects();
+    if (history !== session) return;
+    if (
+      name !== savedName &&
+      existing.includes(name) &&
+      !window.confirm(`A project named "${name}" exists. Replace it?`)
+    )
+      return;
+    await saveProject(name, readProject(doc));
+    if (history !== session) return;
     savedDoc = doc;
+    savedName = name;
     say(`saved "${name}"`);
+    draw();
     await refreshList();
   } catch (error) {
     fail(error);
+    draw();
   }
-  draw();
 }
 
 async function open(): Promise<void> {
   const name = projectList.value;
-  if (!name) return;
+  if (!name || !mayDiscard(`Open "${name}"`)) return;
   try {
-    const opened = await loadProject(name);
-    history = new History(opened);
-    commands = new Commands(history, projectCommands);
-    savedDoc = history.doc;
-    projectName.value = name;
-    viewport.pick(null);
-    if (opened.model && opened.model !== shownModel) {
-      const next = await showModel(opened.model);
-      const changed = skeletonChanges(opened.skeleton, next.skeleton);
-      if (changed.length > 0)
-        say(`opened "${name}" — the model file no longer matches the project: ${changed.join(", ")}`, true);
-      else say(`opened "${name}"`);
-    } else {
-      if (!opened.model) {
-        viewport.clear();
-        bound = null;
-        shownModel = null;
-      }
-      say(`opened "${name}"`);
-    }
+    begin(await loadProject(name), name);
+    say(`opened "${name}"`);
   } catch (error) {
     fail(error);
   }
   draw();
-}
-
-/** The project's joints the model file now has under another name or not at all, by node. */
-function skeletonChanges(saved: Skeleton | null, file: Skeleton): string[] {
-  const inFile = new Map(file.joints.map((j) => [j.node, j.name]));
-  return (saved?.joints ?? []).filter((j) => inFile.get(j.node) !== j.name).map((j) => `${j.name} (node ${j.node})`);
 }
 
 async function refreshList(): Promise<void> {
   const names = await listProjects();
   const current = projectList.value;
   projectList.replaceChildren(
-    h("option", { value: "" }, names.length ? "saved projects…" : "no saved projects"),
+    h("option", { value: "" }, names.length ? "saved projects…" : "none saved yet"),
     ...names.map((n) => h("option", { value: n }, n)),
   );
   if (names.includes(current)) projectList.value = current;
@@ -266,6 +324,11 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     step("redo");
   } else if (event.key === "Escape") pick(null);
+});
+
+// Closing or reloading the tab with unsaved work: the browser asks first (HTML spec, "beforeunload").
+window.addEventListener("beforeunload", (event) => {
+  if (isUnsaved()) event.preventDefault();
 });
 
 draw();

@@ -3,13 +3,16 @@
 // (docs/DESIGN.md §2); what the bones show after that comes from the project, never from the drag.
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   Box3,
   Color,
   GridHelper,
   Mesh,
   MeshBasicMaterial,
+  PMREMGenerator,
   PerspectiveCamera,
+  Quaternion,
   Raycaster,
   Scene,
   SkeletonHelper,
@@ -28,6 +31,9 @@ const DOT_SHARE = 0.012;
 const CLICK_PX = 4;
 const DOT_COLOR = new Color(0x9aa3ad);
 const PICKED_COLOR = new Color(0xe0a03a);
+/** Blur of the studio light baked from three.js's RoomEnvironment — the value three.js's own glTF examples bake it
+ * with. Even, neutral light from every side, so a body's form, twist and skin bending read from any angle. */
+const ENVIRONMENT_SIGMA = 0.04;
 
 export type ViewportEvents = {
   /** A joint was clicked (null: empty space). */
@@ -66,10 +72,17 @@ export class Viewport {
     this.#gizmo.setMode("rotate");
     this.#gizmo.setSpace("local");
     this.#scene.add(this.#gizmo.getHelper());
+    const atStart = new Quaternion();
     this.#gizmo.addEventListener("dragging-changed", (event) => {
       this.#orbit.enabled = !event.value;
       const bone = this.#gizmo.object;
-      if (event.value || !bone || this.#picked === null) return;
+      if (!bone) return;
+      if (event.value) {
+        atStart.copy(bone.quaternion);
+        return;
+      }
+      // A press on the gizmo that turned nothing is not an edit.
+      if (this.#picked === null || bone.quaternion.equals(atStart)) return;
       const q = bone.quaternion;
       // The joint's own name, held since the pick: a bone's name is three.js's renamed copy (`forearm.L` → `forearmL`).
       events.onRotated(this.#picked, [q.x, q.y, q.z, q.w]);
@@ -78,10 +91,12 @@ export class Viewport {
     let down: Vector2 | null = null;
     const canvas = this.#renderer.domElement;
     canvas.addEventListener("pointerdown", (event) => {
-      down = new Vector2(event.clientX, event.clientY);
+      // A press on a gizmo handle belongs to the gizmo, moved or not: the gizmo has already ended its drag by the time
+      // this sees the release, so the release alone can't tell.
+      down = this.#gizmo.axis === null ? new Vector2(event.clientX, event.clientY) : null;
     });
     canvas.addEventListener("pointerup", (event) => {
-      if (!down || this.#gizmo.dragging) return;
+      if (!down) return;
       const moved = down.distanceTo(new Vector2(event.clientX, event.clientY));
       down = null;
       if (moved < CLICK_PX && event.button === 0) events.onPick(this.#pickAt(event));
@@ -97,9 +112,15 @@ export class Viewport {
     resize();
   }
 
-  /** Starts drawing; rejects when the browser can give the renderer neither WebGPU nor WebGL2. */
-  start(): Promise<void> {
-    return this.#renderer.setAnimationLoop(() => {
+  /** Lights the scene and starts drawing; rejects when the browser can give the renderer neither WebGPU nor WebGL2. */
+  async start(): Promise<void> {
+    await this.#renderer.init();
+    const pmrem = new PMREMGenerator(this.#renderer);
+    const room = new RoomEnvironment();
+    this.#scene.environment = pmrem.fromScene(room, ENVIRONMENT_SIGMA).texture;
+    room.dispose();
+    pmrem.dispose();
+    await this.#renderer.setAnimationLoop(() => {
       this.#orbit.update();
       this.#placeDots();
       this.#renderer.render(this.#scene, this.#camera);

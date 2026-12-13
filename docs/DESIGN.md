@@ -60,7 +60,12 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
    file (version 1) and its commands (`model.open`, `pose.rotate`, `pose.reset-joint`, `pose.reset`) in `core`; the
    command list in `commands`; the file server in `server` (projects and GLB models in `~/Desktop/animation-tool-data`,
    guarded against other web pages); the page — open a .glb, pick a joint by its dot or name, turn it with the rotate
-   gizmo, undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), reset, save and open.
+   gizmo, undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), reset, save and open. **Revised after driving it
+   (2026-12-12):** opening a model starts a new project (undo can't take it back to no model); the view draws the
+   model the project names, so undo, redo and opening never leave a stale model on screen; opening a model or a
+   project, or closing the tab, asks before unsaved work is lost, and Save asks before replacing another project;
+   "unsaved" compares content, not objects; a joint's angle reads from its rest rotation; a press on the gizmo that
+   turns nothing is no edit and keeps the pick; the view is lit by three.js's RoomEnvironment, baked once.
 2. Posing: drag points with the solver stack, mirror, keys on a timeline, playback; export GLB. In five pieces, each
    shown to Joey before the next (2026-12-12):
    - **2a — the skeleton read from the file itself. Built 2026-12-12.** `core/src/gltf.ts` reads the .glb container

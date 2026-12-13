@@ -44,6 +44,18 @@ export function quatMul(a: Quat, b: Quat): Quat {
   ];
 }
 
+/** The opposite rotation of the unit quaternion `q`. */
+function quatInverse(q: Quat): Quat {
+  return [-q[0], -q[1], -q[2], q[3]];
+}
+
+/** The angle in radians, 0…π, of the turn from `from` to `to` — the shorter way, as q and −q are one rotation. A
+ * joint's angle from its rest rotation is the value an animator reads: zero means untouched. */
+export function angleBetween(from: Quat, to: Quat): number {
+  const d = quatMul(quatInverse(from), to);
+  return 2 * Math.atan2(Math.hypot(d[0], d[1], d[2]), Math.abs(d[3]));
+}
+
 /** `q` scaled to unit length; null when it has none to scale (all zero, or not finite). */
 export function quatNormalize(q: readonly number[]): Quat | null {
   const [x = Number.NaN, y = Number.NaN, z = Number.NaN, w = Number.NaN] = q;

@@ -81,6 +81,11 @@ section {
   min-width: 0;
 }
 
+/* A button's label stays on one line; the row's input or list gives way instead. */
+.row > button {
+  white-space: nowrap;
+}
+
 button,
 input,
 select {

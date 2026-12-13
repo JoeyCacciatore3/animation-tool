@@ -1,7 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { History, getAt, type Json } from "./history.ts";
+import { History, getAt, jsonEqual, type Json } from "./history.ts";
 
 const start = (): Json => ({ clip: { name: "walk", keys: [0, 1, 2] }, mirror: true });
+
+describe("jsonEqual", () => {
+  it("is true for equal values in new objects, whatever their key order", () => {
+    expect(jsonEqual(start(), start())).toBe(true);
+    expect(jsonEqual({ a: 1, b: [1, { c: null }] }, { b: [1, { c: null }], a: 1 })).toBe(true);
+  });
+
+  it("is false for any difference in value, length, key or kind", () => {
+    expect(jsonEqual({ a: [1, 2] }, { a: [1, 2, 3] })).toBe(false);
+    expect(jsonEqual({ a: 1 }, { b: 1 })).toBe(false);
+    expect(jsonEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(jsonEqual([1], { 0: 1 })).toBe(false);
+    expect(jsonEqual(0, false)).toBe(false);
+    expect(jsonEqual(null, undefined)).toBe(false);
+  });
+
+  it("sees an undo back to the start as unchanged", () => {
+    const history = new History(start());
+    const saved = history.doc;
+    history.do("rename", [{ path: ["clip", "name"], value: "run" }]);
+    history.undo();
+    expect(history.doc).not.toBe(saved);
+    expect(jsonEqual(history.doc, saved)).toBe(true);
+  });
+});
 
 describe("History", () => {
   it("undo gives back exactly the document before, and redo the one after", () => {
