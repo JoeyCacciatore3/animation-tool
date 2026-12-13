@@ -30,6 +30,8 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
   properly" — clear, obvious motions and emotions read better to players, are easier to tie into a game, and small
   savings "add up … once they're multiplied by many scenarios". Default to the simple version; add detail only where
   it shows.
+- **Make our own wherever we can** (Joey, 2026-12-13): "We can use free items but the goal is to always create what we
+  can so we have freedom of decision" — free and open items only where we can't make the thing yet.
 - **No paid assets** (Joey, 2026-12-13): "We are not paying for assets as we want our own. We can use whats free and
   open sourced to advance our work." — free and open material (licence read) as a base we build on; what we make is
   ours.

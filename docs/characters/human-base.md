@@ -84,6 +84,21 @@ own left eye. Seen and open: the raw hm08 body is MakeHuman's neutral (between m
 with Nate's shaping (§8); the lash strips, flat dark, read as a heavy black band; the eyeballs' 70 faces make the
 painted iris coarse; the mouth's inside is skin-coloured (hm08 marks no mouth group — colour zones in §8).
 
+**Piece 2a built 2026-12-13 — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
+`../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
+surface where it goes — arm faces up to the cuff by a plane across the bone, everything else between a level hem and a
+plane across the neck bone — lifted 3 mm along the body's normals, with the body's weights copied vertex for vertex, so
+it bends exactly as the skin under it. It hides the body faces it covers, 2 cm back from every opening, as a 2048²
+mask in the body's UV space (hm08's body UVs measured: no texel shared by two faces, 62 % of the square covered).
+Gates, all passing: one piece with four openings; the mask read at every body face's UV centre equals the hidden set;
+joint names, order and inverse bind matrices identical to the body's GLB; the body GLB's SHA-256 recorded in each
+piece.json. Tee 3,336 triangles (hides 1,470 body faces), long sleeve 4,812 (hides 2,188). Renders, worn with the
+hidden skin removed: both bend through the test pose without skin showing. Learned on the way: a hem cut by "the bone
+that weighs most" zigzags — planes follow hm08's rings; on hm08 the crotch is level with the pelvis joint, so a hem near
+it runs into the leg join (leotard look) — the tops' hem sits 6 cm above the pelvis joint. Open: tight shells read as a
+base layer (a tee that hangs straight needs the loose fit, garments reference §2); a small notch at the long sleeve's
+front hem where hm08's rings aren't level.
+
 ## 8. Then
 Nate's real shape (wrap onto clean-v1), weights with the soft cap, twist roll test, UV-based colour zones and textures,
 his own garments and gear, a lighter version once a budget exists.

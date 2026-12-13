@@ -1,9 +1,11 @@
 """Review renders of a human base build: rest views, the face shapes, and a test pose that bends every major joint.
 
 Headless Blender:
-  blender --background --factory-startup --python-exit-code 1 --python render_human_base.py -- BUILD_DIR
+  blender --background --factory-startup --python-exit-code 1 --python render_human_base.py -- BUILD_DIR [PIECE ...]
 
-Reads BUILD_DIR/human-base.blend; writes BUILD_DIR/review/*.png and review/sheet-*.png (contact sheets).
+Without pieces: reads BUILD_DIR/human-base.blend, writes BUILD_DIR/review/*.png. With pieces (names of garments built
+by build_human_base_pieces.py): reads human-base-pieces.blend and renders each piece worn alone, the body faces it
+hides removed as a game would draw it, to review/<piece>-*.png.
 """
 
 import math
@@ -13,10 +15,12 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-BUILD = Path(sys.argv[sys.argv.index("--") + 1 :][0]).expanduser()
+ARGS = sys.argv[sys.argv.index("--") + 1 :]
+BUILD = Path(ARGS[0]).expanduser()
+PIECES = ARGS[1:]
 OUT = BUILD / "review"
 OUT.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(BUILD / "human-base.blend"))
+bpy.ops.wm.open_mainfile(filepath=str(BUILD / ("human-base-pieces.blend" if PIECES else "human-base.blend")))
 scene = bpy.context.scene
 body = bpy.data.objects["human_base"]
 arm = bpy.data.objects["skeleton"]
@@ -66,6 +70,48 @@ def rotate(bone: str, axis: str, degrees: float) -> None:
 VIEWS = {"front": (0, -1, 0), "three-quarter": (0.7, -1, 0.1), "left": (1, 0, 0), "back": (0, 1, 0)}
 full = height * 1.08
 
+
+def test_pose() -> None:
+    """Left arm up to horizontal, elbow bent forward 90°; right arm forward; left thigh forward 60°, knee bent 90°;
+    spine and head turned."""
+    rotate("upperarm_l", "Y", -50)
+    rotate("lowerarm_l", "Z", -90)
+    rotate("upperarm_r", "X", -70)
+    rotate("thigh_l", "X", -60)
+    rotate("calf_l", "X", 90)
+    rotate("spine_01", "Z", 20)
+    rotate("head", "Z", 30)
+
+
+if PIECES:
+    import bmesh
+
+    full_mesh = body.data
+    for piece in PIECES:
+        for name in PIECES:
+            bpy.data.objects[name].hide_render = name != piece
+        worn = full_mesh.copy()
+        bm = bmesh.new()
+        bm.from_mesh(worn)
+        layer = bm.faces.layers.bool[f"hide_{piece}"]
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer]], context="FACES_ONLY")
+        bm.to_mesh(worn)
+        bm.free()
+        body.data = worn
+        for pb in arm.pose.bones:
+            pb.matrix_basis.identity()
+        bpy.context.view_layer.update()
+        for view in ("front", "three-quarter", "back"):
+            shoot(f"{piece}-rest-{view}", VIEWS[view], height / 2, full)
+        test_pose()
+        for view in ("front", "three-quarter", "back"):
+            shoot(f"{piece}-pose-{view}", VIEWS[view], height / 2, full)
+        shoot(f"{piece}-pose-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
+        shoot(f"{piece}-pose-armpit", (-0.3, -1, -0.2), height * 0.72, height * 0.3, 700)
+        body.data = full_mesh
+    print("REVIEW OK")
+    raise SystemExit(0)
+
 set_shapes()
 for view, d in VIEWS.items():
     shoot(f"rest-{view}", d, height / 2, full)
@@ -76,16 +122,9 @@ for shape, values in {"neutral": {}, "blink_l": {"blink_l": 1}, "blink_both": {"
     shoot(f"face-{shape}", (0, -1, 0), face_z, height * 0.14, 600)
     shoot(f"face-{shape}-three-quarter", (0.8, -1, 0.05), face_z, height * 0.14, 600)
 
-# Test pose: left arm up to horizontal, elbow bent forward 90°; right arm forward; left thigh forward 60°, knee bent
-# 90°; spine and head turned; a wink and a half-open mouth on top.
+# The test pose with a wink and a half-open mouth on top.
 set_shapes(blink_l=1, mouth_open=0.5)
-rotate("upperarm_l", "Y", -50)
-rotate("lowerarm_l", "Z", -90)
-rotate("upperarm_r", "X", -70)
-rotate("thigh_l", "X", -60)
-rotate("calf_l", "X", 90)
-rotate("spine_01", "Z", 20)
-rotate("head", "Z", 30)
+test_pose()
 for view, d in VIEWS.items():
     shoot(f"pose-{view}", d, height / 2, full)
 shoot("pose-elbow", (0.3, -1, 0.6), height * 0.75, height * 0.35, 700)

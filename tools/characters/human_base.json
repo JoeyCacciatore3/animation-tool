@@ -40,5 +40,25 @@
   "colours_note": "Placeholders for the rough build; real colour zones come with UVs and textures (human-base.md §8).",
   "eye_paint_deg": { "iris": 30, "pupil": 12 },
   "eye_paint_note": "Placeholder half-angles from the eye's forward axis, set by looking at renders, not by a source.",
-  "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v1"
+  "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v1",
+  "tops": {
+    "note": "Our own tops, made from the body's surface where the garment goes (build_human_base_pieces.py): each body face belongs to the body part that weighs on it most; arm faces are kept up to the cuff (fraction along the bone), all others between the hem (height relative to the pelvis joint) and the neckline (fraction along neck_01). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Hem and cuff places are design placeholders, judged on renders. Clearance 3 mm: garment CAD's default skin offset (skill blender-game-characters, garments reference §1). Hide margin 2 cm back from every opening: same reference §3.",
+    "clearance_m": 0.003,
+    "hide_margin_m": 0.02,
+    "mask_size": 2048,
+    "pieces": {
+      "tee": {
+        "colour_srgb": [0.78, 0.7, 0.55],
+        "hem_above_pelvis_m": 0.06,
+        "neck": 0.15,
+        "arm": { "upperarm": 0.45 }
+      },
+      "long_sleeve": {
+        "colour_srgb": [0.25, 0.26, 0.28],
+        "hem_above_pelvis_m": 0.06,
+        "neck": 0.3,
+        "arm": { "upperarm": 1.0, "lowerarm": 0.92 }
+      }
+    }
+  }
 }
