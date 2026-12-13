@@ -88,11 +88,12 @@ if OUTFITS:
     import bmesh
 
     full_mesh = body.data
-    every_piece = {name for outfit in OUTFITS for name in outfit.split("+")}
+    # Every piece in the file, not only those named in this run's outfits: an outfit shows the body and what it wears.
+    every_piece = [o for o in scene.objects if o.type == "MESH" and o is not body]
     for outfit in OUTFITS:
         worn_pieces = outfit.split("+")
-        for name in every_piece:
-            bpy.data.objects[name].hide_render = name not in worn_pieces
+        for piece in every_piece:
+            piece.hide_render = piece.name not in worn_pieces
         worn = full_mesh.copy()
         bm = bmesh.new()
         bm.from_mesh(worn)

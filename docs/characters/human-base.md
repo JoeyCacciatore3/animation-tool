@@ -78,6 +78,11 @@ reference §6).
 - Slots: `top`, `bottom`, `shoes`, `hair`, plus gear. One base shape per slot; other styles
   of that slot keep its fixed zones (waist, ankle, collar) so any top works with any bottom (§8 there).
 - A piece with joints of its own (a coat tail) works like hair (§5), its chain under the nearest core joint.
+- **Styles belong to each game** (Joey, 2026-12-13: "There will be different clothes and or armour depending on
+  games"): the base carries the machinery for every kind of piece — tight layers, loose cloth with ease, rigid armour
+  plates — and proves each with test pieces; the actual clothes and armour are made per game. Skin-lifted shells
+  (§7, piece 2a and the trousers) can only be a second skin, so they test the pipeline, not a garment (Joey,
+  2026-12-13: "skin tight … wouldnt work for actual pants in-game").
 
 ## 7. First build — rough, every feature present (approved 2026-12-13)
 Before any polish: hm08 with the skeleton above; blink and mouth shapes; plain painted eyeballs; two
@@ -117,23 +122,26 @@ round it, and the top is the region between its rings, flooded from the chest; n
 Renders: clean neckline and cuffs on all five bodies, at rest and posed; masks still byte-identical. Lash strips
 dropped (Joey, 2026-12-13: "proceed as you recommend") — they read as a heavy black band; blinks still close cleanly.
 
-**The bottom, built 2026-12-13 — `trousers`** (the "one bottom" of this section, missed until then). **Draft:** its
-length and which layer goes over the other are the agent's proposal, asked and awaiting Joey's pick — full length,
-the top worn over it; shorts or a tucked top are a config change (`garments` in `human_base.json`). Made as the tops
-are, by the same builder, now general: each garment's slot, layer, openings (level, or across a bone, per side) and
-the joint its region is flooded from come from config. Trousers: waist ring at 10 cm above the pelvis joint, cuffs at
-0.9 along the calf, flooded from the pelvis; 2,708 triangles, hide 1,254 body faces, one piece with three openings.
-**Layers:** each garment is lifted by its layer's clearance, 3 mm a layer (trousers layer 1 at 3 mm, tops layer 2 at
-6 mm). Every layer copies its body vertex's weights and is lifted along that vertex's rest normal, so all layers of one
-vertex skin as body + clearance × the same skinned normal: an outer layer stays outside an inner one in every pose by
-construction, with no squash shape (garments with their own topology will need one — garments reference §1). A gate stops
-the build when two garments of different slots cover the same skin on the same layer. Measured on the template: both
-the tops' hem and the trousers' waist follow hm08 rings that dip ~4.5 cm at the front (the V seen at the front); the
-hem lies below the waist all round, overlapping it 3.3 cm at the front, 2.3 at the sides, 1.8 at the back — on the
-same body vertices, so the overlap holds in every pose. Renders of every top with every bottom on all five bodies
-(`build_human_base_all.sh` reviews each piece alone and each top+bottom outfit, with waist and knee views): no skin
-between them at rest or in the test pose (spine twisted 20°, thigh up 60°, knee bent 90°); knees and ankle cuffs
-clean.
+**The bottom — loose `trousers`, built 2026-12-13** (the "one bottom" of this section). A first version lifted from
+the skin was skin tight (Joey: it "wouldnt work for actual pants in-game"), so the trousers are the first **loose**
+piece: their own mesh (`../../tools/characters/loose_garment.py`, `kind: "loose"` in `human_base.json`). Rings round
+the hips from just above the crotch to the waist, then down each leg to the hem; each ring is the body's convex
+outline there (what a tape measure follows) scaled to its girth plus the style's **ease** — straight trousers: waist
++2.5 cm, hip +5, thigh +4, knee +10, hem 44.5 cm round, crotch 2 cm below the body (pattern-drafting sources in the
+config; other styles are other rows). The legs share the hip ring's halves and a crotch seam, so it is one piece of
+quads with three openings, 5,024 triangles with its 4 mm thickness; same topology on every body. **Fit:** every ring
+keeps 3 mm from the body's outline, faces included; a leg's cloth never crosses the centre line; then every skin
+point it hides is pushed clear (garments reference §2 step 3) — an outward ray must meet the cloth at least 3 mm
+away, unless it meets the body first (skin facing skin: heavy inner thighs, the crotch), tested with the openings
+capped so a ray can't leave through a hem. The build fails if any hidden skin point is left; a control 10 cm too
+small fails with 869. **Weights** as Robust Skin Weights Transfer: a cloth vertex within 5 % of the garment's size of
+the skin and facing the same way (30°) copies the skin's weights (1,226–1,241 of 1,255), the rest (the crotch) are
+filled from their neighbours — smoothing every weight instead let the skin at the hip crease poke through when the
+thigh lifted. Hide mask: the body faces between its rings, as before. Renders on all five bodies, at rest and in the
+test pose (thigh up 60°, knee bent 90°, spine turned): no skin through the cloth, clean knee, hems and waistband.
+**Open:** a tight top over loose trousers can't work — the tee's shell cuts through the trousers' waist when posed;
+the tops become loose pieces next, and the layer order with them. Layers between shells: each shell is lifted by its
+layer's clearance, 3 mm a layer, and a gate refuses two slots sharing skin on one layer.
 
 **Piece 3 — into our tool, in four steps (Joey, 2026-12-13: "Start"):** 3a the character as data, 3b seeing it, 3c
 springs running, 3d the panel. **3a built 2026-12-13.** A **character package** per test body
@@ -159,7 +167,8 @@ a red "TEST ONLY — never for a game" note. Gates: the build now also checks ea
 triangulation, the one the glTF exporter writes); **the load test** (`dress.packages.test.ts`, run by the packager on
 every package): each piece bound to its body deforms as on its own skeleton under a pose bending shoulders, elbows,
 neck, spine and the hair chain — 20 of 20 within 1e-5 m; with the binding planted wrong, all 20 fail by 19–42 cm.
-Since the trousers the pose also bends both hips, a knee, an ankle and the lower spine: 25 of 25 within 1e-5 m.
+The pose also bends both hips, a knee, an ankle and the lower spine: 25 of 25 within 1e-5 m, the loose trousers
+included.
 Not yet: export refusing test-only pieces (export arrives with build step 2c).
 **3c built 2026-12-13 — springs running.** Core `../../packages/core/src/spring.ts`: VRMC_springBone 1.0's reference
 algorithm on a whole chain, root to tip, at a fixed 60 steps a second (a frame longer than 0.25 s is cut to it), time

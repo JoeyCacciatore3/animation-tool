@@ -324,14 +324,8 @@ if metrics["joints"] != len(rig_bones):
 
 
 # --- Weights: MakeHuman's game_engine weights (summed when a vertex appears twice), then the soft cap.
-def soft_cap(weights: list[tuple[str, float]], k: int) -> list[tuple[str, float]]:
-    """w_i' = max(0, w_i - w_(k+1)), renormalised — continuous across rank swaps (blender-game-characters §3)."""
-    ws = sorted(weights, key=lambda t: (-t[1], t[0]))
-    if len(ws) > k:
-        floor = ws[k][1]
-        ws = [(g, w - floor) for g, w in ws[:k] if w - floor > 0] or ws[:k]
-    total = sum(w for _, w in ws)
-    return [(g, w / total) for g, w in ws]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from loose_garment import soft_cap  # noqa: E402  (one copy for the body and every garment)
 
 
 weights_file = json.loads((DATA / CFG["source"]["weights"]).read_text())["weights"]

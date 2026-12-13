@@ -20,6 +20,10 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import loose_garment as lg  # noqa: E402  (beside this script; Blender doesn't put a script's folder on the path)
 
 
 def fail(message: str) -> None:
@@ -202,37 +206,155 @@ def skin_of(raw: bytes) -> tuple[list[str], np.ndarray]:
 body_joints, body_ibm = skin_of(body_glb)
 metrics: dict = {"body_glb_sha256": hashlib.sha256(body_glb).hexdigest()}
 
-for name, spec in GARMENTS["pieces"].items():
-    chosen, hidden = selection[name]
-    clearance = spec["layer"] * GARMENTS["layer_clearance_m"]
-    expected_openings = len(cuts_of(spec))
 
-    # The sheet: chosen faces, lifted by its layer's clearance along the body's rest normals; weights and UVs copied.
-    vmap: dict[int, int] = {}
-    for f in chosen:
-        for v in mesh.polygons[f].vertices:
-            vmap.setdefault(v, len(vmap))
-    coords = [None] * len(vmap)
-    for old, new in vmap.items():
-        v = mesh.vertices[old]
-        coords[new] = v.co + v.normal * clearance
+def active(obj) -> None:
+    for o in bpy.context.scene.objects:
+        o.select_set(o is obj)
+    bpy.context.view_layer.objects.active = obj
+
+
+def loose_piece(name: str, spec: dict, hidden: list[int]):
+    """A loose garment: its own mesh of rings round this body with the style's ease (loose_garment.py), pushed clear
+    of every skin point it hides, weights from the nearest skin smoothed across the cloth, UVs unwrapped. Fails when
+    any hidden skin point is left uncovered (the fit's own test)."""
+    if name != "trousers":
+        fail(f"{name}: no loose builder for it yet (trousers only)")
+    sections = lg.BodySections(body, body_faces)
+
+    def bone(n: str):
+        return arm.data.bones[n].head_local.copy(), arm.data.bones[n].tail_local.copy()
+
+    side = 1.0 if arm.data.bones["thigh_l"].head_local.x > 0 else -1.0
+    verts, faces, fit = lg.trousers(sections, bone, spec, side)
+    skin_tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [list(mesh.polygons[f].vertices) for f in body_faces])
+    under = sorted({v for f in hidden for v in mesh.polygons[f].vertices})
+    pts = [mesh.vertices[v].co.copy() for v in under]
+    nrm = [mesh.vertices[v].normal.copy() for v in under]
+    fit["clear_rounds"] = lg.clear_body(verts, faces, pts, nrm, skin_tree, spec["clearance_m"])
+    closed = lg.closed_tree(verts, faces)
+    left = sum(lg.uncovered(closed, skin_tree, p, n, spec["clearance_m"])[0] for p, n in zip(pts, nrm))
+    if left:
+        fail(f"{name}: {left} hidden skin points not covered by the cloth")
+    fit["skin_points_covered"] = len(pts)
+
     gmesh = bpy.data.meshes.new(name)
-    gmesh.from_pydata(coords, [], [[vmap[v] for v in mesh.polygons[f].vertices] for f in chosen])
-    guv = gmesh.uv_layers.new(name="UVMap").data
-    loop = 0
-    for f in chosen:
-        for li in mesh.polygons[f].loop_indices:
-            guv[loop].uv = uv_layer[li].uv
-            loop += 1
+    gmesh.from_pydata(verts, [], faces)
+    bm = bmesh.new()
+    bm.from_mesh(gmesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    # Face 0 is on the hip ring: its normal must point away from the hips' centre line (x = 0, the ring's mean y).
+    around = spec["rings"]["around"]
+    mid_y = sum(bm.verts[i].co.y for i in range(around)) / around
+    centre = bm.faces[0].calc_center_median()
+    if bm.faces[0].normal.dot(Vector((centre.x, centre.y - mid_y, 0))) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(gmesh)
+    bm.free()
     for p in gmesh.polygons:
         p.use_smooth = True
     garment = bpy.data.objects.new(name, gmesh)
     bpy.context.scene.collection.objects.link(garment)
+    active(garment)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    gmesh.uv_layers[0].name = "UVMap"
+
+    # Weights as Robust Skin Weights Transfer does it (garments reference §3 step 1): a cloth vertex close to the skin
+    # and facing the same way copies the skin's weights at its nearest surface point, so it moves with that skin; the
+    # rest (the crotch, cloth hanging between the legs) are filled smoothly from the matched ones; then the soft cap.
     for gname in group_names:
         garment.vertex_groups.new(name=gname)
-    for old, new in vmap.items():
-        for g in mesh.vertices[old].groups:
-            garment.vertex_groups[g.group].add([new], g.weight, "REPLACE")
+    transfer = garment.modifiers.new("weights", "DATA_TRANSFER")
+    transfer.object = body
+    transfer.use_vert_data = True
+    transfer.data_types_verts = {"VGROUP_WEIGHTS"}
+    transfer.vert_mapping = "POLYINTERP_NEAREST"
+    transfer.layers_vgroup_select_src = "ALL"
+    transfer.layers_vgroup_select_dst = "NAME"
+    bpy.ops.object.modifier_apply(modifier=transfer.name)
+    names = [g.name for g in garment.vertex_groups]
+    count = len(gmesh.vertices)
+    weights = np.zeros((count, len(names)))
+    for v in gmesh.vertices:
+        for g in v.groups:
+            weights[v.index, g.group] = g.weight
+    match = spec["weight_match"]
+    lo = np.min([v.co[:] for v in gmesh.vertices], axis=0)
+    hi = np.max([v.co[:] for v in gmesh.vertices], axis=0)
+    reach = match["distance_of_bbox_diagonal"] * float(np.linalg.norm(hi - lo))
+    cos_limit = np.cos(np.radians(match["normal_deg"]))
+    matched = np.zeros(count, bool)
+    for v in gmesh.vertices:
+        loc, normal, _, dist = skin_tree.find_nearest(v.co)
+        matched[v.index] = loc is not None and dist <= reach and v.normal.dot(normal) >= cos_limit
+    edges = np.array([e.vertices[:] for e in gmesh.edges])
+    weights = lg.inpaint_weights(weights, matched, edges)
+    fit["weights_matched"] = int(matched.sum())
+    fit["weights_filled"] = int((~matched).sum())
+    for v in gmesh.vertices:
+        ws = [(names[g], float(weights[v.index, g])) for g in np.nonzero(weights[v.index] > 1e-6)[0]]
+        if not ws:
+            fail(f"{name}: a cloth vertex has no weights")
+        capped = dict(lg.soft_cap(ws, CFG["influence_cap"]))
+        for gname in names:
+            if gname in capped:
+                garment.vertex_groups[gname].add([v.index], capped[gname], "REPLACE")
+            else:
+                garment.vertex_groups[gname].remove([v.index])
+    return garment, gmesh, fit
+
+
+def add_thickness(garment, thickness: float) -> None:
+    """Give the cloth its thickness outward (rims included, so hems and the waist show a real edge), applied before
+    the skeleton so the exported mesh carries it; vertex groups and UVs come along."""
+    active(garment)
+    solid = garment.modifiers.new("thickness", "SOLIDIFY")
+    solid.thickness = thickness
+    solid.offset = 1.0
+    solid.use_rim = True
+    solid.use_even_offset = True
+    bpy.ops.object.modifier_move_to_index(modifier=solid.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+
+for name, spec in GARMENTS["pieces"].items():
+    chosen, hidden = selection[name]
+    clearance = spec["layer"] * GARMENTS["layer_clearance_m"]
+    expected_openings = len(cuts_of(spec))
+    loose = spec.get("kind") == "loose"
+
+    if loose:
+        garment, gmesh, metrics[f"{name}_fit"] = loose_piece(name, spec, hidden)
+    else:
+        # The sheet: chosen faces, lifted by its layer's clearance along the body's rest normals; weights, UVs copied.
+        vmap: dict[int, int] = {}
+        for f in chosen:
+            for v in mesh.polygons[f].vertices:
+                vmap.setdefault(v, len(vmap))
+        coords = [None] * len(vmap)
+        for old, new in vmap.items():
+            v = mesh.vertices[old]
+            coords[new] = v.co + v.normal * clearance
+        gmesh = bpy.data.meshes.new(name)
+        gmesh.from_pydata(coords, [], [[vmap[v] for v in mesh.polygons[f].vertices] for f in chosen])
+        guv = gmesh.uv_layers.new(name="UVMap").data
+        loop = 0
+        for f in chosen:
+            for li in mesh.polygons[f].loop_indices:
+                guv[loop].uv = uv_layer[li].uv
+                loop += 1
+        for p in gmesh.polygons:
+            p.use_smooth = True
+        garment = bpy.data.objects.new(name, gmesh)
+        bpy.context.scene.collection.objects.link(garment)
+        for gname in group_names:
+            garment.vertex_groups.new(name=gname)
+        for old, new in vmap.items():
+            for g in mesh.vertices[old].groups:
+                garment.vertex_groups[g.group].add([new], g.weight, "REPLACE")
     mat = bpy.data.materials.new(name)
     colour = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in spec["colour_srgb"]]
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*colour, 1.0)
@@ -278,6 +400,8 @@ for name, spec in GARMENTS["pieces"].items():
     bm.free()
     if pieces != 1 or loops != expected_openings:
         fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and {expected_openings}: {openings}")
+    if loose:
+        add_thickness(garment, spec["thickness_m"])
 
     attr = mesh.attributes.new(f"hide_{name}", "BOOLEAN", "FACE")
     for f in hidden:
@@ -360,12 +484,13 @@ for name, spec in GARMENTS["pieces"].items():
         "test_only": spec["test_only"],  # tight test shells, never game quality (Joey, 2026-12-13, on the test hair)
         "layer": spec["layer"],
         "body_glb_sha256": metrics["body_glb_sha256"],
-        "clearance_m": clearance,
+        "kind": "loose" if loose else "shell",
+        "clearance_m": spec["clearance_m"] if loose else clearance,
         "hide_mask": f"{name}-hide.png",
         "hide_mask_convention": "white = hidden; sample at each body triangle's UV centre in glTF UVs, PNG rows top-down",
         "hide_margin_m": GARMENTS["hide_margin_m"],
-        "faces": len(chosen),
-        "triangles": sum(len(mesh.polygons[f].vertices) - 2 for f in chosen),
+        "faces": len(gmesh.polygons),
+        "triangles": sum(len(p.vertices) - 2 for p in gmesh.polygons),
         "body_faces_hidden": len(hidden),
         "openings": loops,
     }

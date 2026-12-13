@@ -131,13 +131,34 @@
         "slot": "bottom",
         "layer": 1,
         "test_only": true,
-        "draft_note": "Draft (2026-12-13): length and layer order are the agent's proposal, awaiting Joey's pick — full-length, the top worn over it. Shorts: cuff across 'thigh' near its end; tucked top: swap the layers.",
+        "kind": "loose",
+        "kind_note": "Loose cloth: its own mesh built from rings round the body with ease (loose_garment.py), not the skin lifted (Joey, 2026-12-13: skin tight 'wouldnt work for actual pants in-game'). The openings below still decide which body faces it hides.",
         "colour_srgb": [0.22, 0.3, 0.45],
         "fill_from": "pelvis",
         "openings": [
           { "name": "waist", "level_above_pelvis_m": 0.1 },
           { "name": "cuff", "across_bone": "calf", "at": 0.9, "per_side": true }
-        ]
+        ],
+        "ease": {
+          "style": "straight",
+          "waist_m": 0.025,
+          "hip_m": 0.05,
+          "thigh_m": 0.04,
+          "knee_m": 0.1,
+          "hem_round_m": 0.445,
+          "crotch_drop_m": 0.02
+        },
+        "ease_note": "Circumference added to the body's girth (a tape measure round the body = its convex outline). Straight trousers: waist +1 in, hip +2 in, knee +4 in, hem 17-18 in round (dreamsanddesigns.in trousers quick reference, ease by style); NMSU 'Measurements for Fitting Pants' (pubs.nmsu.edu/_c/C209): waist up to 1 in, hips at least 2-4 in, thigh 1-2 in, knee at least 1 in; thigh = 0.8 x hip ease (anicka.design basic pants draft); crotch depth + 1.5-2 cm (The Shapes of Fabric, NuriaMo). Other styles (slim, wide, jogger) are other rows of the same table — a game's choice.",
+        "rings": { "pelvis": 6, "leg": 22, "around": 32, "crotch_seam": 8 },
+        "rings_note": "Mesh density: rings above the crotch, rings down each leg, points round the hips (half of them per leg) and points along the crotch seam. Fixed counts, so every body gets the same topology.",
+        "crotch_rise_m": 0.02,
+        "leg_start_below_crotch_m": 0.03,
+        "clearance_m": 0.003,
+        "clearance_note": "Smallest gap between cloth and the body's outline in every ring, faces included: garment CAD's default 3 mm skin offset (skill blender-game-characters, garments reference §1), as for the tops.",
+        "weight_match": { "distance_of_bbox_diagonal": 0.05, "normal_deg": 30 },
+        "weight_match_note": "Robust Skin Weights Transfer's match test (github.com/rin-23/RobustSkinWeightsTransferCode; garments reference §3): a cloth vertex copies the skin's weights when its nearest skin point is within 5% of the garment's bounding-box diagonal and the normals agree within 30° (the paper's range is 30–35°); the others are filled from their matched neighbours.",
+        "thickness_m": 0.004,
+        "thickness_note": "Cloth given a thickness outward so hems and the waist show a real edge; placeholder judged on renders."
       }
     }
   }
