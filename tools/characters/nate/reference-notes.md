@@ -1,0 +1,23 @@
+# Nate's reference pictures — tries and decisions
+
+_Each try: what was made, what it got wrong against `docs/characters/nate.md` and the reference rules
+(`model-from-reference` §2), and what changed next. Pictures and their records (prompt, seed, settings, model revision,
+time, memory) are in `~/Desktop/animation-tool-data/characters/nate/references/`, outside the repository._
+
+## Front view
+
+- **Try 1** (`front.txt` first version, seed 1, 1728×2304 — the model snaps 1536×2048 up; 47.5 s, 9.4 GiB peak with
+  10 GiB of weights on the GPU). Right: full body, plain background, arms clear, open empty hands, boots, satchel on his
+  left hip, towel on the strap, the face. Wrong: the strap hung straight from his left shoulder instead of crossing
+  his chest from the right; teal piping on both front edges and the side seams instead of one line on his left; dark
+  grey shirt instead of sand; near-photoreal with a gradient background instead of stylised and flat; no notebook; no
+  visible teal ring in the eyes; palms turned up in a presenting gesture with bent wrists. → Prompt rewritten: style
+  and background first, the one teal line and the shirt colour stated as contrasts, the strap's path spelled out
+  end to end, palms toward the legs with straight wrists.
+- **Try 2** (`front.txt` second version, seeds 1–4, ~47 s each, 9.4 GiB peak; `~/Desktop/animation-tool-data/characters/nate/references/drafts/try2/sheet.png`). Now right in
+  all four: stylised flat shading, sand shirt under a charcoal jacket, one teal line, towel, satchel at his left hip,
+  boots. Still wrong in all four: the strap hangs from his left shoulder instead of crossing his chest; the teal line
+  is on his right side (picture left), not his left; palms toward the camera. Notebook only in seed 3, floating behind
+  the shoulder. Soft floor shadows; floor tiles in seeds 1 and 4. Best: **seed 2** (clean background, square stance,
+  legs apart, the face). Four seeds ignoring the same words means the prompt can't fix it: fixes go in as edits of
+  the chosen picture (`model-from-reference` §2), not more prompts.
