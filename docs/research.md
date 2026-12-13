@@ -296,7 +296,27 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   signed volume negative. Consequences: OpenMesh's decimator refuses it; **Blender's voxel remesh** (OpenVDB) returned
   flat horizontal slabs (0.48 of 3.05 area units, the largest piece 31 %); the **generalized winding number** (libigl
   2.6.3, fast and exact agree) reads ≈0 inside the chest — it tolerates holes and overlaps but needs consistent
-  orientation. An orientation-free inside test is needed (outside flood fill on a voxel grid) — pending Joey.
+  orientation. **What works** (Joey, 2026-12-13: "Proceed as you recommend"): an orientation-free outside flood fill
+  on a voxel grid, then marching cubes on the exact distance — `../tools/characters/retopo.py`. The wall must be 2
+  voxels on clean-v1 (1 leaked into the chest: solid volume 0.0076 vs 0.1378; 3 the same; 5 bridged the thighs).
+  Result: one closed piece, genus 0, 0.037 % of the height off the dense mesh on average (p95 0.15 %), 44 s.
+- **First comparison on Nate clean-v1** (2026-12-13, decimated to 20k vertices, both remeshers on the identical
+  input, measured against the closed surface; `animation-tool-data/characters/nate/retopo/clean-v1/retopo.json`):
+
+  | target | method | quads | closed loops | irregular (valence 2) | folded quads | mean shape | mean / p95 off (% of height) |
+  |---|---|---|---|---|---|---|---|
+  | 2,000 | LCQRemesh | 1,926 | **81** | 72 (10) | 4 | 0.964 | 0.11 / 0.32 |
+  | 2,000 | QuadriFlow | 1,762 | 18 | 117 (0) | 8 | 0.927 | 0.13 / 0.40 |
+  | 5,000 | LCQRemesh | 4,988 | **140** | 101 (13) | 4 | 0.975 | 0.055 / 0.16 |
+  | 5,000 | QuadriFlow | 4,084 | 37 | 144 (0) | 2 | 0.956 | 0.086 / 0.25 |
+  | 10,000 | LCQRemesh | 9,667 | **184** | 169 (18) | 6 | 0.977 | 0.039 / 0.12 |
+  | 10,000 | QuadriFlow | 7,922 | 42 | 202 (0) | 8 | 0.934 | 0.068 / 0.21 |
+
+  "Mean shape" = mean scaled Jacobian (1 = square). LCQRemesh wins every measure but valence-2 vertices (doublets,
+  which QuadriFlow avoids) and takes 11–18 s vs 1–2 s. Its loops ring the arms and legs; neither makes eye or mouth
+  rings at these counts (too few quads on the face). LCQRemesh found Nate not mirror-symmetric (most nearly in
+  x = 0, up to 1.1–2.5 h off) and meshed him as he is. All six results: one closed piece, genus 0. One run, one
+  seed, AutoRemesher's field (not CrossLift).
 - **QuadriFlow in Blender 5.3.1, two traps** (source `editors/object/object_remesh.cc`, `blenkernel/intern/
   mesh_mirror.cc`): it refuses any mesh with an edge shorter than 1e-4 on every axis (absolute units, "needs to be
   manifold" message); and with `use_mesh_symmetry` it mirrors its half without a merge map, so the halves come back
