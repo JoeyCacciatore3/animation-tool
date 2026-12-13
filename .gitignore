@@ -2,3 +2,5 @@ node_modules/
 dist/
 # Vitest's report output (a reporter with no output file of its own writes here).
 .vitest/
+# Python's compiled bytecode, written beside tools/characters' scripts when they run.
+__pycache__/
