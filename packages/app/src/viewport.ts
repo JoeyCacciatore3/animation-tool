@@ -69,9 +69,10 @@ export class Viewport {
     this.#gizmo.addEventListener("dragging-changed", (event) => {
       this.#orbit.enabled = !event.value;
       const bone = this.#gizmo.object;
-      if (event.value || !bone) return;
+      if (event.value || !bone || this.#picked === null) return;
       const q = bone.quaternion;
-      events.onRotated(bone.name, [q.x, q.y, q.z, q.w]);
+      // The joint's own name, held since the pick: a bone's name is three.js's renamed copy (`forearm.L` → `forearmL`).
+      events.onRotated(this.#picked, [q.x, q.y, q.z, q.w]);
     });
 
     let down: Vector2 | null = null;
