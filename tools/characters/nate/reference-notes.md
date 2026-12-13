@@ -33,4 +33,17 @@ time, memory) are in `~/Desktop/animation-tool-data/characters/nate/references/`
   dark-teal stripe stayed; `tools/characters/inpaint_colour.py` filled the stripe and its dark borders from the
   surroundings (OpenCV Telea), the mask found in the original where the glow is vivid (median colour 130,229,217,
   tolerance 110, grown 4 px; 6,907 px). Result: `~/Desktop/animation-tool-data/characters/nate/references/front/front-v2.png`
-  — 76,453 px changed, none outside the two boxes; no teal left on the jacket.
+  — 76,453 px changed, none outside the two boxes; no teal left on the jacket. **Approved (Joey, 2026-12-12:
+  "Continue").**
+
+## Base body (the template the clothes go over — `docs/characters/nate.md` §What he teaches, 1–2)
+
+- **Base 1** (`edit-base-body.txt` on front v2, seeds 1–2 with each edit scheduler, ~100 s each, 10.2 GiB;
+  `~/Desktop/animation-tool-data/characters/nate/references/drafts/base1/sheet.jpg`). Charcoal fitted tee and shorts
+  (contrast with the light background for the cut-out), barefoot (feet belong to the body; boots are a garment).
+  **flow_match filled the background with noise in both seeds; flash kept it clean in both** — flash is now the
+  runner's edit default. Flash 1 is the leaner (the brief's "lean build"); flash 2 more muscular. Shorts came with
+  pockets and a fly rather than a plain base layer — no matter for the shape. Fit check against front v2
+  (`~/Desktop/animation-tool-data/characters/nate/references/drafts/base1/fit-check.png`, after scaling 1760×2336 → 1728×2304): the base silhouette lies inside the clothed
+  one but for a thin rim of line work (4.3% of its pixels, the edit's ~0.5% rescale and redrawn outlines); figure
+  height 2151 px base vs 2140 clothed.

@@ -38,6 +38,14 @@ def parse() -> argparse.Namespace:
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--seeds", type=int, nargs="+", required=True)
     p.add_argument("--ref", type=Path, default=None, help="edit this picture instead of drawing from text alone")
+    p.add_argument(
+        "--edit-scheduler",
+        choices=["flow_match", "flash"],
+        # Measured on Nate's edits (tools/characters/nate/reference-notes.md, base 1): flow_match — the project's
+        # default for Dev edits — filled the flat background with a noise pattern in every seed; flash kept it clean.
+        default="flash",
+        help="scheduler for an edit: flash (clean flat areas, measured) or the project's default flow_match",
+    )
     p.add_argument("--width", type=int, default=1536)
     p.add_argument("--height", type=int, default=2048)
     # STARTING VALUE: weights kept on the GPU; the rest of the 16 GB is for the picture's working memory and the
@@ -79,9 +87,10 @@ def main() -> None:
         "guidance_scale": 0.0,
         "shift": 1.0,
         "timesteps_list": DEFAULT_TIMESTEPS,
-        "scheduler_name": "flow_match" if editing else "flash",
+        "scheduler_name": args.edit_scheduler if editing else "flash",
     }
-    extra = {} if editing else {"noise_scale_start": 7.5, "noise_scale_end": 7.5, "noise_clip_std": 2.5}
+    flash = recipe["scheduler_name"] == "flash"
+    extra = {"noise_scale_start": 7.5, "noise_scale_end": 7.5, "noise_clip_std": 2.5} if flash else {}
 
     for seed in args.seeds:
         torch.cuda.reset_peak_memory_stats()
@@ -100,7 +109,7 @@ def main() -> None:
             **extra,
         )
         seconds = time.monotonic() - t0
-        name = f"{args.prompt_file.stem}-seed{seed}"
+        name = f"{args.prompt_file.stem}-{recipe['scheduler_name']}-seed{seed}" if editing else f"{args.prompt_file.stem}-seed{seed}"
         image.save(args.out_dir / f"{name}.png")
         record = {
             "prompt_file": str(args.prompt_file),
