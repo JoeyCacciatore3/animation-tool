@@ -121,7 +121,17 @@ are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE
    - **2c** export a GLB — the original file with our clip added, sampled at 60 Hz as LINEAR keys (glTF's cubic spline
      works per component, so it can't hold log-space curves; spec "Animation Samplers"), targeting nodes by index; a
      joint stored as a `matrix` written back as its translation, rotation and scale (only those can be animated — spec
-     "Animation Channels"); checked by reading it back against our own evaluation.
+     "Animation Channels"); checked by reading it back against our own evaluation. **Built 2026-12-13** — the body's
+     file and clips, the game dressing it from the package (Joey, 2026-12-13, over one merged file):
+     `core/src/gltf-export.ts` (base and layers, every frame 0…length, so a loop's last key closes it; quaternions
+     kept on one side; a borrowed clip's source and licence in the animation's `extras`), `tools/export_glb.ts NAME
+     PROJECT…` → `<data>/exports/NAME.glb`, one animation per project, named after it; the file's `extras` name the
+     package, the body's hash and the outfit worn. Refused: test-only pieces worn, projects on different bodies or
+     outfits, a body file whose skeleton changed. Checked: the template's eight starter clips read back within
+     5·10⁻⁶° and 3·10⁻⁸ m of the tool's own evaluation (float32); Khronos glTF-Validator 2.0.0-dev.3.10: 0 errors,
+     its one warning the body's own (skinned mesh under an identity `skeleton` node — harmless). 1.9 MB, the body
+     1.16 of it: uncompressed; compression waits for a game's size budget (§3 precision floor). A panel button waits
+     for the agent's bridge (step 3) or Joey's ask.
    - **2d** mirror — pairs found by Blender's left/right naming rules and confirmed by mirrored rest positions; each
      bone's turn from rest, in model space, reflected across the body's middle and put on the partner over its own rest
      (works whatever way each bone's axes point); copy a side, flip the pose, mirror switch on edits.

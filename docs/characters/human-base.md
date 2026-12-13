@@ -180,7 +180,7 @@ every package): each piece bound to its body deforms as on its own skeleton unde
 neck, spine and the hair chain — 20 of 20 within 1e-5 m; with the binding planted wrong, all 20 fail by 19–42 cm.
 The pose also bends both hips, a knee, an ankle and the lower spine: 25 of 25 within 1e-5 m, the loose trousers
 included.
-Not yet: export refusing test-only pieces (export arrives with build step 2c).
+Export refuses test-only pieces worn (`tools/export_glb.ts`, built 2026-12-13 — DESIGN §6 step 2c).
 **3c built 2026-12-13 — springs running.** Core `../../packages/core/src/spring.ts`: VRMC_springBone 1.0's reference
 algorithm on a whole chain, root to tip, at a fixed 60 steps a second (a frame longer than 0.25 s is cut to it), time
 counted in steps so rounding can't drop one. Two departures from the spec's non-normative pseudocode, each measured:

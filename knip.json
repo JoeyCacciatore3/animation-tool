@@ -2,7 +2,12 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["tools/characters/check_package.ts", "tools/import_clip.ts", "tools/check_clip.ts"]
+      "entry": [
+        "tools/characters/check_package.ts",
+        "tools/import_clip.ts",
+        "tools/check_clip.ts",
+        "tools/export_glb.ts"
+      ]
     },
     "packages/*": {}
   }
