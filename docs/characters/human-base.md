@@ -128,8 +128,10 @@ hairline. The back height clears the ears (a lower one put hair on the ear tops)
 colliders.json: the head a sphere fitted to the scalp (8.0–8.8 cm on the five bodies; every head-weighted vertex gave
 13.5 cm, jaw and neck included), neck and upper chest capsules on their bones. Gates on every body: each piece closed;
 the shared joints' inverse binds identical to the body's; the chain hangs from `head`. Renders: clean hairline, the
-tail bends smoothly when its chain swings. Open: a solid shell with a straight hairline reads as a skull cap — a stand-in
-for the test bed; real hairstyles are character work.
+tail bends smoothly when its chain swings. **Test only, never game quality** (Joey, 2026-12-13: "this head type of hair is only for tests. This is not
+something we can ever approve for actual game quality. This looks terrible, but it's fine for now."): a solid shell
+with a straight hairline reads as a skull cap. Both styles carry `"test_only": true` in the config and in their
+piece.json; real hairstyles are character work at high quality.
 
 **Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
 `../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's

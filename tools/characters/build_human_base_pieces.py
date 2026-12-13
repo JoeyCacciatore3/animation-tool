@@ -322,6 +322,7 @@ for name, spec in TOPS["pieces"].items():
     info = {
         "slot": "top",
         "name": name,
+        "test_only": spec["test_only"],  # tight test shells, never game quality (Joey, 2026-12-13, on the test hair)
         "layer": 1,
         "body_glb_sha256": metrics["body_glb_sha256"],
         "clearance_m": TOPS["clearance_m"],

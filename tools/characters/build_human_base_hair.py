@@ -348,6 +348,8 @@ for name, style in HAIR["styles"].items():
     info = {
         "slot": "hair",
         "name": name,
+        # Joey, 2026-12-13: test fixtures, "not something we can ever approve for actual game quality".
+        "test_only": style["test_only"],
         "body_glb_sha256": body_sha,
         "joints_of_its_own": extra,
         "attach_to": "head" if extra else None,

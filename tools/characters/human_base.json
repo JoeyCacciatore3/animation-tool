@@ -65,12 +65,14 @@
     "colour_srgb": [0.16, 0.11, 0.08],
     "styles": {
       "crop": {
+        "test_only": true,
         "hairline_above_eyes_front_m": 0.055,
         "hairline_above_eyes_back_m": 0.02,
         "thickness_m": 0.008,
         "taper_m": 0.025
       },
       "crop_tail": {
+        "test_only": true,
         "hairline_above_eyes_front_m": 0.055,
         "hairline_above_eyes_back_m": 0.02,
         "thickness_m": 0.008,
@@ -98,12 +100,14 @@
     "mask_size": 2048,
     "pieces": {
       "tee": {
+        "test_only": true,
         "colour_srgb": [0.78, 0.7, 0.55],
         "hem_above_pelvis_m": 0.06,
         "neck": 0.15,
         "cuff": { "bone": "upperarm", "at": 0.45 }
       },
       "long_sleeve": {
+        "test_only": true,
         "colour_srgb": [0.25, 0.26, 0.28],
         "hem_above_pelvis_m": 0.06,
         "neck": 0.3,
