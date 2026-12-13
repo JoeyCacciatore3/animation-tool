@@ -282,6 +282,13 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   (`gpl-faq.html#GPLOutput`) says a program's output takes the copyright status of its input, so the meshes stay ours;
   our repo calls the `lcqremesh` command and never links or copies its code. Install needs conda — Miniforge
   (installer BSD-3, conda-forge packages only; each package keeps its own licence).
+  **Installed** 2026-12-13: Miniforge 26.9.4-2 (SHA-256 checked against GitHub's release digest) in
+  `~/ai-tools/miniforge3`, batch mode, shell files untouched; env `lcqremesh` (Python 3.13, GCC 15.3, 112 conda-forge
+  packages); C++ built with `JOBS=6`. Pitfalls: `mamba env create` asks for confirmation (set `CONDA_ALWAYS_YES=true`
+  when not at a terminal); `install.sh` prefers mamba, and mamba 2.9's `run --no-capture-output` hands bash's `exec` a
+  `--` it rejects, so the C++ step fails while a piped run still ends 0 — build with
+  `conda run -n lcqremesh --no-capture-output bash cpp/build.sh`. Check: a capsule (4,608 triangles) at `--quads 500`
+  with `--field autoremesher` gave 538 quads, 27 closed loops, 0 inverted, 5.9 s, 275 MB.
 - **QuadriFlow** (Blender's Remesh → Quad; library BSD-3) and **QRemeshify** (QuadWild Bi-MDF in Blender, GPL-3 — a
   tool licence, our output stays ours): even quads, guided by marked edges, few loops — scored barely above a random
   grid on eyes and mouth in FlowTopo's evaluation. **FlowTopo** adds face loops with paid Meta APIs and says joint
