@@ -466,5 +466,10 @@ automatic remesher can't give a family template its face rings or shared topolog
   painted iris and pupil; blink as two shapes (left, right); a jaw bone opens the mouth; **the tongue is static** —
   carried by the jaw, no bones or shapes of its own; talking shapes and expressions only when needed, a few shapes,
   not face bones; hair as one solid sculpted piece per style, spring joints only for long locks.
+- **Decided — eyes simple too** (Joey, 2026-12-13: "Even things like eyes may be better done simply. These details
+  often take too much time and never look great and are not always noticeable."): a flat painted eye (white, iris
+  colour, pupil); no wet layers, reflections, lid-follow or gaze animation — the eyes look ahead. The blink stays (it
+  works as it is). The two eye joints stay in the skeleton, unused, because adding joints later means re-exporting
+  every body and piece ⚠.
 - **Not decided:** the games (so the device and the triangle budget), the family list, capture from video (free,
   commercial-use tools only).
