@@ -427,7 +427,7 @@ export function retargetClip(
   });
 
   return {
-    clip: { frames: length, loop: options.loop, tracks },
+    clip: { frames: length, loop: options.loop, tracks, layers: [] },
     report: {
       mapped: matched.size,
       unmatchedTarget: target.joints.filter((_, i) => match[i] === null).map((j) => j.name),

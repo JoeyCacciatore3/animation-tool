@@ -40,6 +40,7 @@ const base: Project = {
         ],
       },
     },
+    layers: [],
   },
   frame: 0,
 };

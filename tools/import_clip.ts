@@ -1,6 +1,8 @@
 // Brings one clip from another rig's .glb onto a character package's body and writes it as a project ready to open:
 // the character worn bare, the clip labelled with its source and licence (README: borrowed clips are a starting base,
 // replaced by our own over time). Writes into the data folder only — borrowed clips never enter the repository.
+// Replacing a project's base keeps its layers — the edits made over the old base ride on the new one (docs/DESIGN.md
+// §3) — and refuses, writing nothing, when a layer no longer fits (a key past the new length, a joint not in the body).
 //   node tools/import_clip.ts SOURCE.glb CLIP PACKAGE PROJECT --licence "TEXT" [--replace]
 //   (PACKAGE: a folder name under <data>/packages; data: $ANIM_TOOL_DATA or ~/Desktop/animation-tool-data)
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -36,6 +38,13 @@ const { clip, report } = retargetClip(skeletonFromGltf(sourceGlb.json), animatio
   loop: clipName.endsWith("_Loop"),
 });
 
+const out = join(data, "projects", `${projectName}.json`);
+const exists = await access(out).then(
+  () => true,
+  () => false,
+);
+if (exists && !args.includes("--replace")) throw new Error(`${out} exists — pass --replace to overwrite it`);
+const layers = exists ? (readProject(JSON.parse(await readFile(out, "utf8"))).clip?.layers ?? []) : [];
 const project = readProject({
   format: PROJECT_FORMAT,
   version: PROJECT_VERSION,
@@ -43,15 +52,10 @@ const project = readProject({
   character: { package: pkg.name, catalogue: catalogueOf(pkg), worn: {}, shapes: {} },
   skeleton: target,
   pose: { rotations: {}, translations: {} },
-  clip: { ...clip, source: { file: basename(sourceFile), clip: clipName, licence } },
+  clip: { ...clip, layers, source: { file: basename(sourceFile), clip: clipName, licence } },
   frame: 0,
+  layer: null,
 });
-const out = join(data, "projects", `${projectName}.json`);
-const exists = await access(out).then(
-  () => true,
-  () => false,
-);
-if (exists && !args.includes("--replace")) throw new Error(`${out} exists — pass --replace to overwrite it`);
 await mkdir(join(data, "projects"), { recursive: true });
 await writeFile(out, JSON.stringify(project, null, 2) + "\n");
 console.log(
@@ -60,6 +64,7 @@ console.log(
     frames: clip.frames,
     loop: clip.loop,
     tracks: Object.keys(clip.tracks).length,
+    layersKept: layers.length,
     ...report,
     unmatchedSource: report.unmatchedSource.length,
   }),

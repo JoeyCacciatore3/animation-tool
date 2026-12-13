@@ -33,7 +33,16 @@ eye"); both work through the same commands ("both worlds").
   new rig.
 - **Clip** — a **base** plus **layers**: each layer is additive deltas on what is under it (§3d AnimStudio,
   `animation-systems` §2), so the base can be rebuilt and Joey's edits ride along. A **scenario variant** (tired,
-  limping, carrying) is a layer, not a copy. Events and foot contacts are data on the clip.
+  limping, carrying) is a layer, not a copy. Events and foot contacts are data on the clip. **Layers built
+  2026-12-13** (`core/src/clip.ts`, project v5), as Maya's additive layers: a layer's rotation keys turn a joint
+  further in its own frame (base · change), its position keys move it further; its weight (0–1) takes its changes that
+  far; between and past its keys a change is sampled like the base, so one key holds over the whole clip. The project
+  names where keys go (a layer or the base); `key.pose` there stores what makes the clip show the pose, every other
+  layer as it is — a layer takes keys at weight 1 only; by default it keys what was posed away from the clip and what
+  it already keys. Commands `layer.add`, `layer.select`, `layer.set` (name, weight), `layer.remove` (joints only it
+  moved go back to rest); the Clip panel has them, and its key marks show where keys go. Re-importing a base
+  (`import_clip.ts --replace`) keeps the layers — checked: a head tilt keyed over a walk stayed exact (4·10⁻¹⁵°) on
+  a jog swapped in under it. Override layers (Maya's other mode) wait for a need.
 - **Precision floor** (`animation-systems` §1): source at 60 frames a second or more, full-precision rotations; the
   game export alone is compressed, checked against the source.
 

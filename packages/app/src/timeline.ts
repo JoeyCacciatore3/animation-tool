@@ -1,9 +1,10 @@
 // The timeline: the clip's controls in the panel — start a clip, its length and loop, a frame bar to scrub, the keys
-// marked on it, key and delete, step between frames and keys, play and stop. Every edit runs a command; scrubbing and
+// marked on it, key and delete, step between frames and keys, play and stop, and the layers over the base: where keys
+// go, each layer's weight, adding and removing one. Every edit runs a command; scrubbing and
 // playback only preview (no undo step per frame) and settle with one `frame.set` when the gesture ends, as a slider
 // does (docs/DESIGN.md §6 step 2b).
 import type { Json } from "@anim/commands";
-import { CLIP_RATE, sampleClip, type Clip, type Project } from "@anim/core";
+import { CLIP_RATE, evaluateClip, type Clip, type Project } from "@anim/core";
 import { h } from "./dom.ts";
 
 export type TimelineHost = {
@@ -18,11 +19,18 @@ export type TimelineHost = {
   readonly project: () => Project;
 };
 
-/** Every keyed frame of the clip, sorted, and those of one joint. */
+/** Where keys go: the selected layer's tracks, or the base's. */
+function targetTracks(project: Project): NonNullable<Project["clip"]>["tracks"] {
+  const clip = project.clip;
+  if (!clip) return {};
+  return project.layer === null ? clip.tracks : (clip.layers[project.layer]?.tracks ?? {});
+}
+
+/** Every keyed frame where keys go (the selected layer, or the base), sorted, and those of one joint. */
 function keyedFrames(project: Project, joint: string | null): { all: number[]; joint: number[] } {
   const all = new Set<number>();
   const own = new Set<number>();
-  for (const [name, track] of Object.entries(project.clip?.tracks ?? {})) {
+  for (const [name, track] of Object.entries(targetTracks(project))) {
     for (const k of [...(track.rotation ?? []), ...(track.translation ?? [])]) {
       all.add(k.frame);
       if (name === joint) own.add(k.frame);
@@ -51,6 +59,10 @@ export class Timeline {
     "aria-label": "New clip length in frames",
   });
   #newLoop = h("input", { type: "checkbox", "aria-label": "New clip loops" });
+  #layerSelect = h("select", { "aria-label": "Keys go into" });
+  #layerWeight = h("input", { type: "number", min: "0", max: "1", step: "0.05", "aria-label": "Layer weight" });
+  #layerName = h("input", { type: "text", placeholder: "layer name", "aria-label": "New layer name" });
+  #removeLayer = h("button", { type: "button" }, "Remove layer");
   #withClip = h("div", { class: "clip" });
   #withoutClip = h("div", { class: "clip" });
 
@@ -61,6 +73,17 @@ export class Timeline {
     this.#bar.addEventListener("change", () => this.goTo(Number(this.#bar.value)));
     this.#length.addEventListener("change", () => host.run("clip.set", { frames: Number(this.#length.value) }));
     this.#loop.addEventListener("change", () => host.run("clip.set", { loop: this.#loop.checked }));
+    this.#layerSelect.addEventListener("change", () =>
+      host.run("layer.select", { layer: this.#layerSelect.value === "" ? null : Number(this.#layerSelect.value) }),
+    );
+    this.#layerWeight.addEventListener("change", () => {
+      const layer = host.project().layer;
+      if (layer !== null) host.run("layer.set", { layer, weight: Number(this.#layerWeight.value) });
+    });
+    this.#removeLayer.addEventListener("click", () => {
+      const layer = host.project().layer;
+      if (layer !== null) host.run("layer.remove", { layer });
+    });
     this.#withoutClip.append(
       h("label", { class: "row" }, h("span", {}, "Frames"), this.#newLength),
       h("label", { class: "row" }, this.#newLoop, h("span", {}, "Loops")),
@@ -117,6 +140,20 @@ export class Timeline {
         h("label", { class: "row" }, h("span", {}, "Length"), this.#length),
         h("label", { class: "row" }, this.#loop, h("span", {}, "Loops")),
       ),
+      h("h3", {}, "Layers"),
+      h(
+        "div",
+        { class: "row" },
+        h("label", { class: "row" }, h("span", {}, "Keys go into"), this.#layerSelect),
+        h("label", { class: "row" }, h("span", {}, "Weight"), this.#layerWeight),
+      ),
+      h(
+        "div",
+        { class: "row" },
+        this.#layerName,
+        h("button", { type: "button", click: () => this.addLayer() }, "Add layer"),
+        this.#removeLayer,
+      ),
     );
     this.element = h("section", {}, h("h2", {}, "Clip"), this.#withoutClip, this.#withClip);
   }
@@ -143,6 +180,20 @@ export class Timeline {
       : "";
     this.#length.value = String(clip.frames);
     this.#loop.checked = clip.loop;
+    this.#layerSelect.replaceChildren(
+      h("option", { value: "", selected: project.layer === null }, clip.source ? "Base (borrowed)" : "Base"),
+      ...clip.layers.map((l, i) =>
+        h(
+          "option",
+          { value: String(i), selected: project.layer === i },
+          `${l.name}${l.weight < 1 ? ` (${l.weight})` : ""}`,
+        ),
+      ),
+    );
+    const layer = project.layer === null ? null : clip.layers[project.layer];
+    this.#layerWeight.disabled = !layer;
+    this.#layerWeight.value = layer ? String(layer.weight) : "";
+    this.#removeLayer.disabled = !layer;
     this.#label(clip, this.#playing ?? project.frame);
     const keys = keyedFrames(project, this.#host.picked());
     this.#marks.replaceChildren(
@@ -181,6 +232,15 @@ export class Timeline {
     const frames = keyedFrames(project, null).all;
     const next = direction > 0 ? frames.find((f) => f > project.frame) : frames.findLast((f) => f < project.frame);
     if (next !== undefined) this.goTo(next);
+  }
+
+  addLayer(): void {
+    const layers = this.#host.project().clip?.layers ?? [];
+    let n = layers.length + 1;
+    while (layers.some((l) => l.name === `Layer ${n}`)) n += 1;
+    const name = this.#layerName.value.trim() || `Layer ${n}`;
+    this.#host.run("layer.add", { name });
+    this.#layerName.value = "";
   }
 
   keyPicked(): void {
@@ -237,10 +297,11 @@ export class Timeline {
   }
 }
 
-/** The pose to show at fractional `frame`: the clip's values for its tracked joints over the project's pose. */
+/** The pose to show at fractional `frame`: the clip's values — base and layers — for the joints it moves, over the
+ * project's pose. */
 export function previewPose(project: Project, frame: number): Project {
-  if (!project.clip) return project;
-  const sampled = sampleClip(project.clip, frame);
+  if (!project.clip || !project.skeleton) return project;
+  const sampled = evaluateClip(project.clip, project.skeleton, frame);
   return {
     ...project,
     pose: {

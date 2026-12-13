@@ -1,6 +1,7 @@
 import { Commands, History } from "@anim/commands";
 import { describe, expect, it } from "vitest";
 import { newProject, projectCommands, readProject } from "./project.ts";
+import { angleBetween, quatExp, quatMul, type Quat, type Vec3 } from "./rotation.ts";
 import { IDENTITY, type Skeleton } from "./skeleton.ts";
 
 const rest = { between: IDENTITY, restRotation: [0, 0, 0, 1], restScale: [1, 1, 1] } as const;
@@ -112,6 +113,129 @@ describe("clip commands", () => {
     expect(readProject(saved)).toEqual(readProject(history.doc));
     commands.run("model.open", { model: "other.glb", skeleton });
     expect(readProject(history.doc).clip).toBeNull();
+  });
+});
+
+const about = (axis: Vec3, deg: number): Quat => {
+  const h = (deg * Math.PI) / 360;
+  return quatExp([axis[0] * h, axis[1] * h, axis[2] * h]);
+};
+/** Degrees between two rotations; a missing one counts as far off. */
+const angle = (a: Quat | undefined, b: Quat) => (a ? (angleBetween(a, b) * 180) / Math.PI : 180);
+const still: Quat = [0, 0, 0, 1];
+
+describe("layers", () => {
+  // A base turning the spine 0° → 40° about z over 60 frames, and a "fix" layer over it.
+  function layered(): { history: History; commands: Commands } {
+    const s = animating();
+    s.commands.run("key.pose", { joints: ["spine"] });
+    s.commands.run("frame.set", { frame: 60 });
+    s.commands.run("pose.rotate", { joint: "spine", rotation: about([0, 0, 1], 40) });
+    s.commands.run("key.pose", {});
+    s.commands.run("frame.set", { frame: 30 });
+    s.commands.run("layer.add", { name: "fix" });
+    return s;
+  }
+  const bent = about([1, 0, 0], 15); // the change: 15° forward about x
+
+  it("keys into the layer the change that makes the clip show the pose, leaving the base as it was", () => {
+    const { history, commands } = layered();
+    const baseBefore = readProject(history.doc).clip?.tracks;
+    const shownAt30 = readProject(history.doc).pose.rotations["spine"] ?? still;
+    const wanted = quatMul(shownAt30, bent); // bent in the spine's own frame
+    commands.run("pose.rotate", { joint: "spine", rotation: wanted });
+    commands.run("key.pose", {});
+    const project = readProject(history.doc);
+    expect(project.clip?.tracks).toEqual(baseBefore);
+    const change = project.clip?.layers[0]?.tracks["spine"]?.rotation?.[0];
+    expect(change?.frame).toBe(30);
+    expect(angle(change?.value, bent)).toBeLessThan(1e-6);
+    commands.run("frame.set", { frame: 0 });
+    commands.run("frame.set", { frame: 30 });
+    expect(angle(readProject(history.doc).pose.rotations["spine"], wanted)).toBeLessThan(1e-6);
+    // One key is a change held over the whole clip: at frame 0 the base's rest, bent.
+    commands.run("frame.set", { frame: 0 });
+    expect(angle(readProject(history.doc).pose.rotations["spine"], bent)).toBeLessThan(1e-6);
+  });
+
+  it("rides on a base rebuilt underneath it", () => {
+    const { history, commands } = layered();
+    commands.run("pose.rotate", { joint: "spine", rotation: [0, 0, 0, 1] });
+    commands.run("key.pose", {});
+    const saved = readProject(history.doc);
+    if (!saved.clip) throw new Error("no clip");
+    const rebuilt = readProject({
+      ...saved,
+      clip: { ...saved.clip, tracks: { spine: { rotation: [{ frame: 0, value: about([0, 1, 0], 90) }] } } },
+      frame: 0,
+    });
+    const s = new History(rebuilt);
+    new Commands(s, projectCommands).run("frame.set", { frame: 30 });
+    const change = saved.clip.layers[0]?.tracks["spine"]?.rotation?.[0]?.value ?? still;
+    const expected = quatMul(about([0, 1, 0], 90), change); // the new base, the same change on it
+    expect(angle(readProject(s.doc).pose.rotations["spine"], expected)).toBeLessThan(1e-6);
+  });
+
+  it("plays at its weight, and takes keys only at weight 1", () => {
+    const { history, commands } = layered();
+    commands.run("frame.set", { frame: 0 }); // the base at rest here: what is shown is the layer's change alone
+    commands.run("pose.rotate", { joint: "spine", rotation: about([1, 0, 0], 20) });
+    commands.run("key.pose", {});
+    commands.run("layer.set", { layer: "fix", weight: 0.5 });
+    expect(angle(readProject(history.doc).pose.rotations["spine"], still)).toBeCloseTo(10, 6);
+    expect(() => commands.run("key.pose", {})).toThrow(/weight 1 only/);
+    commands.run("layer.set", { layer: 0, weight: 0 });
+    expect(angle(readProject(history.doc).pose.rotations["spine"], still)).toBeLessThan(1e-6);
+  });
+
+  it("adds a layer's moves to the hips' travel", () => {
+    const { history, commands } = layered();
+    commands.run("layer.select", { layer: null });
+    commands.run("pose.move", { joint: "hips", translation: [0, 0.9, 0] });
+    commands.run("key.pose", { joints: ["hips"] });
+    commands.run("layer.select", { layer: "fix" });
+    commands.run("pose.move", { joint: "hips", translation: [0, 0.85, 0.1] });
+    commands.run("key.pose", { joints: ["hips"] });
+    const project = readProject(history.doc);
+    expect(project.clip?.tracks["hips"]?.translation?.[0]?.value).toEqual([0, 0.9, 0]);
+    const moved = project.clip?.layers[0]?.tracks["hips"]?.translation?.[0]?.value ?? [];
+    expect(moved.map((v) => Math.round(v * 1e9) / 1e9)).toEqual([0, -0.05, 0.1]);
+  });
+
+  it("keys only what was posed away from the clip, by default, in a layer", () => {
+    const { history, commands } = layered();
+    commands.run("pose.move", { joint: "hips", translation: [0, 1.1, 0] });
+    commands.run("key.pose", {});
+    const tracks = readProject(history.doc).clip?.layers[0]?.tracks ?? {};
+    expect(Object.keys(tracks)).toEqual(["hips"]); // the spine, keyed in the base, was left alone
+    commands.run("frame.set", { frame: 0 });
+    expect(() => commands.run("pose.reset")).not.toThrow();
+  });
+
+  it("removes a layer: joints only it moved go back to rest, keys go into the base, and undo brings it all back", () => {
+    const { history, commands } = layered();
+    commands.run("pose.move", { joint: "hips", translation: [0, 1.1, 0] });
+    commands.run("key.pose", {});
+    const before = history.doc;
+    commands.run("layer.remove", { layer: "fix" });
+    const project = readProject(history.doc);
+    expect(project.clip?.layers).toEqual([]);
+    expect(project.layer).toBeNull();
+    expect(project.pose.translations["hips"]).toBeUndefined();
+    history.undo();
+    expect(history.doc).toEqual(before);
+  });
+
+  it("refuses, changing nothing: a name taken or empty, a layer that isn't there, a choice already made", () => {
+    const { history, commands } = layered();
+    const before = history.doc;
+    expect(() => commands.run("layer.add", { name: "fix" })).toThrow(/already/);
+    expect(() => commands.run("layer.add", { name: "  " })).toThrow(/needs a name/);
+    expect(() => commands.run("layer.select", { layer: "nope" })).toThrow(/no layer nope/);
+    expect(() => commands.run("layer.select", { layer: 0 })).toThrow(/already go there/);
+    expect(() => commands.run("layer.set", { layer: 0, weight: 2 })).toThrow(/not from 0 to 1/);
+    expect(() => commands.run("key.delete", { joint: "spine" })).toThrow(/no key at frame 30/); // the layer's, not the base's
+    expect(history.doc).toBe(before);
   });
 });
 
@@ -233,7 +357,7 @@ describe("project commands", () => {
     const saved: unknown = JSON.parse(JSON.stringify(history.doc));
     expect(readProject(saved)).toEqual(history.doc);
     expect(() => readProject({ format: "something-else" })).toThrow(/not an animation-tool project/);
-    expect(() => readProject({ ...newProject(), version: 3 })).toThrow(/version 3 — this tool reads version 4/);
+    expect(() => readProject({ ...newProject(), version: 3 })).toThrow(/version 3 — this tool reads version 5/);
     // A version-1 joint: no model node (JSON drops the undefined).
     const noNode = { ...newProject(), skeleton: { joints: [{ ...skeleton.joints[0], node: undefined }] } };
     expect(() => readProject(JSON.parse(JSON.stringify(noNode)))).toThrow(/"hips" has no model node/);
@@ -257,6 +381,10 @@ describe("project commands", () => {
       "frame.set",
       "key.pose",
       "key.delete",
+      "layer.add",
+      "layer.select",
+      "layer.set",
+      "layer.remove",
     ]);
     expect(commands.list().every((c) => c.summary.length > 0)).toBe(true);
   });

@@ -95,6 +95,12 @@ export function quatFromTo(from: Vec3, to: Vec3): Quat {
   return quatNormalize([cross[0], cross[1], cross[2], r]) ?? [0, 0, 0, 1];
 }
 
+/** `q` taken `x` of the way along its own axis, the shorter way: none at 0, all of it at 1 — a weighted turn. */
+export function quatPow(q: Quat, x: number): Quat {
+  const v = quatLog(quatAbs(q));
+  return quatExp([v[0] * x, v[1] * x, v[2] * x]);
+}
+
 /** The rotation as an axis scaled by its full angle in radians — the form for angular velocity and joint limits. */
 export function toScaledAngleAxis(q: Quat): Vec3 {
   const v = quatLog(quatAbs(q));

@@ -1,17 +1,28 @@
 // The project file: what one session of work holds and saves — what it animates (a model file in the data folder, or
 // a character package: a body and the pieces it can wear), that body's skeleton as read when it was opened, what the
 // character wears and its face shapes, the clip being made with the frame being looked at, and the pose being edited.
-// Plain JSON, versioned, so a later version reads an older file by name rather than by guess. Layers and families
-// arrive with their steps (docs/DESIGN.md §3, §6).
+// Plain JSON, versioned, so a later version reads an older file by name rather than by guess. Families arrive with
+// their step (docs/DESIGN.md §3, §6).
 import type { CommandSpec, Json } from "@anim/commands";
 import { PACKAGE_NAME, type Catalogue } from "./character.ts";
-import { CLIP_RATE, clipProblems, sampleClip, withKey, type Clip, type Key, type Track } from "./clip.ts";
-import { quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
+import {
+  CLIP_RATE,
+  clipProblems,
+  evaluateClip,
+  valueToKey,
+  withKey,
+  type Clip,
+  type Key,
+  type Layer,
+  type Track,
+  type Tracks,
+} from "./clip.ts";
+import { angleBetween, quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
 import { skeletonProblems, type Joint, type Skeleton, type Transform } from "./skeleton.ts";
 
 export const PROJECT_FORMAT = "animation-tool/project";
-/** 4: a clip and the frame being looked at; the pose carries translations of joints that travel. */
-export const PROJECT_VERSION = 4;
+/** 5: layers over the clip's base, and the layer keys go into. */
+export const PROJECT_VERSION = 5;
 
 /** A character opened from a package: its catalogue, the piece worn in each slot, and each face shape's weight. */
 export type Character = {
@@ -40,6 +51,8 @@ export type Project = {
   readonly clip: Clip | null;
   /** The frame being looked at, 0 to the clip's length; 0 with no clip. */
   readonly frame: number;
+  /** The layer keys go into, by its place in the clip's list; null: the base. */
+  readonly layer: number | null;
 };
 
 export function newProject(): Project {
@@ -52,6 +65,7 @@ export function newProject(): Project {
     pose: { rotations: {}, translations: {} },
     clip: null,
     frame: 0,
+    layer: null,
   };
 }
 
@@ -174,24 +188,41 @@ function readTranslation(v: unknown): Vec3 | null {
   return isVec3(v) ? [v[0], v[1], v[2]] : null;
 }
 
-/** A clip read from JSON, checked whole against `skeleton`; throws with every problem found. */
-export function readClip(value: unknown, skeleton: Skeleton | null): Clip {
-  if (!isRecord(value) || !isRecord(value["tracks"])) throw new Error("a clip needs frames, loop and tracks");
-  const { frames, loop } = value;
-  if (typeof frames !== "number" || typeof loop !== "boolean") throw new Error("a clip needs frames and loop");
+function readTracks(value: unknown, skeleton: Skeleton | null, where: string): Tracks {
+  if (!isRecord(value)) throw new Error(`the tracks${where} are not an object`);
   const tracks: { [joint: string]: Track } = {};
-  for (const [joint, track] of Object.entries(value["tracks"])) {
+  for (const [joint, track] of Object.entries(value)) {
     if (!skeleton?.joints.some((j) => j.name === joint))
-      throw new Error(`the clip names "${joint}", not in the skeleton`);
-    if (!isRecord(track)) throw new Error(`the clip's track for "${joint}" is not an object`);
+      throw new Error(`the clip${where} names "${joint}", not in the skeleton`);
+    if (!isRecord(track)) throw new Error(`the track for "${joint}"${where} is not an object`);
     const rotation =
-      track["rotation"] === undefined ? undefined : readKeys(track["rotation"], `${joint}'s rotation`, readRotation);
+      track["rotation"] === undefined
+        ? undefined
+        : readKeys(track["rotation"], `${joint}'s rotation${where}`, readRotation);
     const translation =
       track["translation"] === undefined
         ? undefined
-        : readKeys(track["translation"], `${joint}'s translation`, readTranslation);
+        : readKeys(track["translation"], `${joint}'s translation${where}`, readTranslation);
     tracks[joint] = { ...(rotation ? { rotation } : {}), ...(translation ? { translation } : {}) };
   }
+  return tracks;
+}
+
+function readLayer(value: unknown, skeleton: Skeleton | null): Layer {
+  if (!isRecord(value) || typeof value["name"] !== "string" || typeof value["weight"] !== "number")
+    throw new Error("a layer needs a name, a weight and tracks");
+  const { name, weight } = value;
+  return { name, weight, tracks: readTracks(value["tracks"], skeleton, ` in layer "${name}"`) };
+}
+
+/** A clip read from JSON, checked whole against `skeleton`; throws with every problem found. */
+export function readClip(value: unknown, skeleton: Skeleton | null): Clip {
+  if (!isRecord(value) || !Array.isArray(value["layers"]))
+    throw new Error("a clip needs frames, loop, tracks and layers");
+  const { frames, loop } = value;
+  if (typeof frames !== "number" || typeof loop !== "boolean") throw new Error("a clip needs frames and loop");
+  const tracks = readTracks(value["tracks"], skeleton, "");
+  const layers = value["layers"].map((l: unknown) => readLayer(l, skeleton));
   const src = value["source"];
   let source: Clip["source"];
   if (src !== undefined) {
@@ -204,7 +235,7 @@ export function readClip(value: unknown, skeleton: Skeleton | null): Clip {
       throw new Error("the clip's source needs file, clip and licence");
     source = { file: src["file"], clip: src["clip"], licence: src["licence"] };
   }
-  const clip: Clip = source ? { frames, loop, tracks, source } : { frames, loop, tracks };
+  const clip: Clip = source ? { frames, loop, tracks, layers, source } : { frames, loop, tracks, layers };
   const problems = clipProblems(clip);
   if (problems.length > 0) throw new Error(problems.join("; "));
   return clip;
@@ -245,6 +276,12 @@ export function readProject(value: unknown): Project {
   const frame = value["frame"];
   if (typeof frame !== "number" || !Number.isInteger(frame) || frame < 0 || frame > (clip?.frames ?? 0))
     throw new Error("the project's frame is not a frame of its clip");
+  const layer = value["layer"];
+  if (
+    layer !== null &&
+    !(typeof layer === "number" && Number.isInteger(layer) && layer >= 0 && layer < (clip?.layers.length ?? 0))
+  )
+    throw new Error("the project's layer is not one of its clip's layers");
   return {
     format: PROJECT_FORMAT,
     version: PROJECT_VERSION,
@@ -254,6 +291,7 @@ export function readProject(value: unknown): Project {
     pose: { rotations, translations },
     clip,
     frame,
+    layer,
   };
 }
 
@@ -263,13 +301,31 @@ function currentClip(doc: Json): { project: Project; clip: Clip } {
   return { project, clip: project.clip };
 }
 
-/** The pose at `frame`: the clip's values for its tracked joints over `pose` for the rest. */
-function poseAt(clip: Clip, frame: number, pose: Project["pose"]): Project["pose"] {
-  const sampled = sampleClip(clip, frame);
+/** The pose at `frame`: the clip's values — base and layers — for the joints it moves, over `pose` for the rest. */
+function poseAt(clip: Clip, skeleton: Skeleton, frame: number, pose: Project["pose"]): Project["pose"] {
+  const shown = evaluateClip(clip, skeleton, frame);
   return {
-    rotations: { ...pose.rotations, ...sampled.rotations },
-    translations: { ...pose.translations, ...sampled.translations },
+    rotations: { ...pose.rotations, ...shown.rotations },
+    translations: { ...pose.translations, ...shown.translations },
   };
+}
+
+/** The tracks keys go into: the selected layer's, or the base's. */
+function target(project: Project, clip: Clip): { tracks: Tracks; path: (string | number)[] } {
+  if (project.layer === null) return { tracks: clip.tracks, path: ["clip", "tracks"] };
+  const layer = clip.layers[project.layer];
+  if (!layer) throw new Error("the selected layer is not in the clip");
+  return { tracks: layer.tracks, path: ["clip", "layers", project.layer, "tracks"] };
+}
+
+/** Which layer of the clip `args.layer` names, by place or name. */
+function layerOf(clip: Clip, args: { readonly [key: string]: unknown }, command: string): number {
+  const named = args["layer"];
+  const i =
+    typeof named === "number" ? named : typeof named === "string" ? clip.layers.findIndex((l) => l.name === named) : -1;
+  if (!Number.isInteger(i) || i < 0 || i >= clip.layers.length)
+    throw new Error(`${command}: no layer ${String(named)}`);
+  return i;
 }
 
 function currentSkeleton(doc: Json): Skeleton {
@@ -299,6 +355,7 @@ export const projectCommands: readonly CommandSpec[] = [
         { path: ["pose"], value: REST_POSE },
         { path: ["clip"], value: null },
         { path: ["frame"], value: 0 },
+        { path: ["layer"], value: null },
       ];
     },
   },
@@ -317,6 +374,7 @@ export const projectCommands: readonly CommandSpec[] = [
         { path: ["pose"], value: REST_POSE },
         { path: ["clip"], value: null },
         { path: ["frame"], value: 0 },
+        { path: ["layer"], value: null },
       ];
     },
   },
@@ -409,10 +467,11 @@ export const projectCommands: readonly CommandSpec[] = [
     run: (doc, args) => {
       currentSkeleton(doc);
       if (!isRecord(args)) throw new Error("clip.new needs { frames, loop }");
-      const clip = readClip({ frames: args["frames"], loop: args["loop"], tracks: {} }, null);
+      const clip = readClip({ frames: args["frames"], loop: args["loop"], tracks: {}, layers: [] }, null);
       return [
         { path: ["clip"], value: clip },
         { path: ["frame"], value: 0 },
+        { path: ["layer"], value: null },
       ];
     },
   },
@@ -445,55 +504,79 @@ export const projectCommands: readonly CommandSpec[] = [
       if (frame === project.frame) throw new Error(`already at frame ${frame}`);
       return [
         { path: ["frame"], value: frame },
-        { path: ["pose"], value: poseAt(clip, frame, project.pose) },
+        { path: ["pose"], value: poseAt(clip, currentSkeleton(doc), frame, project.pose) },
       ];
     },
   },
   {
     name: "key.pose",
     summary:
-      "Key the pose at the current frame: the joints named (default: every joint posed or already keyed), their rotation and, where they travel, their position.",
+      "Key the pose at the current frame into the selected layer or the base, so the clip shows it there: the joints named (default: in the base, every joint posed or keyed; in a layer, every joint keyed in it or posed away from what the clip shows), their rotation and, where they travel, their position.",
     run: (doc, args) => {
       if (!isRecord(args)) throw new Error("key.pose needs { joints? }");
       const { project, clip } = currentClip(doc);
       const skeleton = currentSkeleton(doc);
       const { rotations, translations } = project.pose;
+      const into = target(project, clip);
+      // A key is the change that makes the clip show the pose; at a lower weight it would show only part of it.
+      if (project.layer !== null && clip.layers[project.layer]?.weight !== 1)
+        throw new Error("keys go into a layer at weight 1 only: set its weight to 1 first");
       const named = args["joints"];
       if (named !== undefined && !(Array.isArray(named) && named.every((j) => typeof j === "string")))
         throw new Error("key.pose's joints is not a list of joint names");
-      const joints = named ?? [
-        ...new Set([...Object.keys(rotations), ...Object.keys(translations), ...Object.keys(clip.tracks)]),
-      ];
-      if (joints.length === 0) throw new Error("nothing is posed or keyed: there is no pose to key");
       const frame = clip.loop && project.frame === clip.frames ? 0 : project.frame; // a loop's end is its start
+      const shown = evaluateClip(clip, skeleton, frame);
+      const posedAway = (j: (typeof skeleton.joints)[number]) => {
+        const turn = angleBetween(rotations[j.name] ?? j.restRotation, shown.rotations[j.name] ?? j.restRotation);
+        const a = translations[j.name] ?? j.restTranslation;
+        const b = shown.translations[j.name] ?? j.restTranslation;
+        return turn > 1e-9 || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-9;
+      };
+      const joints =
+        named ??
+        (project.layer === null
+          ? [...new Set([...Object.keys(rotations), ...Object.keys(translations), ...Object.keys(clip.tracks)])]
+          : [...new Set([...Object.keys(into.tracks), ...skeleton.joints.filter(posedAway).map((j) => j.name)])]);
+      if (joints.length === 0)
+        throw new Error(
+          project.layer === null
+            ? "nothing is posed or keyed: there is no pose to key"
+            : "nothing is posed away from the clip here and the layer has no keys: there is no change to key",
+        );
       const changes = [];
       for (const joint of joints) {
         const j = skeleton.joints.find((x) => x.name === joint);
         if (!j) throw new Error(`no joint "${joint}"`);
-        const track = clip.tracks[joint] ?? {};
-        const rotation = withKey(track.rotation ?? [], frame, rotations[joint] ?? j.restRotation);
+        const track = into.tracks[joint] ?? {};
+        const value = valueToKey(
+          clip,
+          skeleton,
+          project.layer,
+          joint,
+          frame,
+          rotations[joint] ?? j.restRotation,
+          translations[joint] ?? j.restTranslation,
+        );
+        const rotation = withKey(track.rotation ?? [], frame, value.rotation);
         const moves = translations[joint] !== undefined || track.translation !== undefined;
-        const translation = moves
-          ? withKey(track.translation ?? [], frame, translations[joint] ?? j.restTranslation)
-          : undefined;
-        changes.push({
-          path: ["clip", "tracks", joint],
-          value: translation ? { rotation, translation } : { rotation },
-        });
+        const translation = moves ? withKey(track.translation ?? [], frame, value.translation) : undefined;
+        changes.push({ path: [...into.path, joint], value: translation ? { rotation, translation } : { rotation } });
       }
       return changes;
     },
   },
   {
     name: "key.delete",
-    summary: "Remove a joint's keys at a frame (default: the current one); a track left with no keys goes.",
+    summary:
+      "Remove a joint's keys at a frame (default: the current one) from the selected layer or the base; a track left with no keys goes.",
     run: (doc, args) => {
       if (!isRecord(args) || typeof args["joint"] !== "string") throw new Error("key.delete needs { joint, frame? }");
       const { project, clip } = currentClip(doc);
+      const into = target(project, clip);
       const joint = args["joint"];
       const frame = args["frame"] ?? project.frame;
       if (typeof frame !== "number") throw new Error("key.delete's frame is not a number");
-      const track = clip.tracks[joint];
+      const track = into.tracks[joint];
       const keep = <T>(keys: readonly Key<T>[] | undefined) => keys?.filter((k) => k.frame !== frame);
       const rotation = keep(track?.rotation);
       const translation = keep(track?.translation);
@@ -503,7 +586,84 @@ export const projectCommands: readonly CommandSpec[] = [
         ...(rotation?.length ? { rotation } : {}),
         ...(translation?.length ? { translation } : {}),
       };
-      return [{ path: ["clip", "tracks", joint], value: Object.keys(left).length ? left : undefined }];
+      return [{ path: [...into.path, joint], value: Object.keys(left).length ? left : undefined }];
+    },
+  },
+  {
+    name: "layer.add",
+    summary: "Add a layer over the clip, at weight 1 and empty, named as given; new keys go into it.",
+    run: (doc, args) => {
+      if (!isRecord(args) || typeof args["name"] !== "string") throw new Error("layer.add needs { name }");
+      const { clip } = currentClip(doc);
+      const name = args["name"].trim();
+      if (name === "") throw new Error("a layer needs a name");
+      if (clip.layers.some((l) => l.name === name)) throw new Error(`there is a layer "${name}" already`);
+      const layer: Layer = { name, weight: 1, tracks: {} };
+      return [
+        { path: ["clip", "layers", clip.layers.length], value: layer },
+        { path: ["layer"], value: clip.layers.length },
+      ];
+    },
+  },
+  {
+    name: "layer.select",
+    summary: "Choose where keys go: a layer, by its place or name, or the base (layer null).",
+    run: (doc, args) => {
+      if (!isRecord(args) || !("layer" in args)) throw new Error("layer.select needs { layer } (null: the base)");
+      const { project, clip } = currentClip(doc);
+      const layer = args["layer"] === null ? null : layerOf(clip, args, "layer.select");
+      if (layer === project.layer) throw new Error("keys already go there");
+      return [{ path: ["layer"], value: layer }];
+    },
+  },
+  {
+    name: "layer.set",
+    summary: "Rename a layer or set its weight, 0 to 1 (how much of it plays); the view shows the result.",
+    run: (doc, args) => {
+      if (!isRecord(args)) throw new Error("layer.set needs { layer, name?, weight? }");
+      const { project, clip } = currentClip(doc);
+      const i = layerOf(clip, args, "layer.set");
+      const old = clip.layers[i];
+      if (!old) throw new Error("layer.set: no such layer");
+      const name = args["name"] ?? old.name;
+      const weight = args["weight"] ?? old.weight;
+      if (typeof name !== "string" || typeof weight !== "number")
+        throw new Error("layer.set's name or weight has the wrong type");
+      if (name.trim() === old.name && weight === old.weight)
+        throw new Error("the layer already has that name and weight");
+      const layers = clip.layers.map((l, k) => (k === i ? { ...l, name: name.trim(), weight } : l));
+      const changed = readClip({ ...clip, layers }, project.skeleton);
+      const skeleton = currentSkeleton(doc);
+      return [
+        { path: ["clip", "layers", i], value: changed.layers[i] ?? null },
+        { path: ["pose"], value: poseAt(changed, skeleton, project.frame, project.pose) },
+      ];
+    },
+  },
+  {
+    name: "layer.remove",
+    summary:
+      "Remove a layer and its keys; joints only it moved go back to rest, and keys go into the base if they went into it.",
+    run: (doc, args) => {
+      if (!isRecord(args)) throw new Error("layer.remove needs { layer }");
+      const { project, clip } = currentClip(doc);
+      const skeleton = currentSkeleton(doc);
+      const i = layerOf(clip, args, "layer.remove");
+      const layers = clip.layers.filter((_, k) => k !== i);
+      const changed: Clip = { ...clip, layers };
+      const stillMoved = new Set([clip.tracks, ...layers.map((l) => l.tracks)].flatMap((t) => Object.keys(t)));
+      const onlyIt = new Set(Object.keys(clip.layers[i]?.tracks ?? {}).filter((j) => !stillMoved.has(j)));
+      const rotations = Object.fromEntries(Object.entries(project.pose.rotations).filter(([j]) => !onlyIt.has(j)));
+      const translations = Object.fromEntries(
+        Object.entries(project.pose.translations).filter(([j]) => !onlyIt.has(j)),
+      );
+      const selected =
+        project.layer === null || project.layer === i ? null : project.layer > i ? project.layer - 1 : project.layer;
+      return [
+        { path: ["clip", "layers"], value: layers },
+        { path: ["layer"], value: selected },
+        { path: ["pose"], value: poseAt(changed, skeleton, project.frame, { rotations, translations }) },
+      ];
     },
   },
 ];

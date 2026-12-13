@@ -7,7 +7,7 @@ const about = (axis: Vec3, degrees: number): Quat => {
   return quatExp([axis[0] * half, axis[1] * half, axis[2] * half]);
 };
 const deg = (q: Quat, from: Quat) => (angleBetween(from, q) * 180) / Math.PI;
-const clip = (frames: number, loop: boolean): Clip => ({ frames, loop, tracks: {} });
+const clip = (frames: number, loop: boolean): Clip => ({ frames, loop, tracks: {}, layers: [] });
 const Z: Vec3 = [0, 0, 1];
 const REST: Quat = [0, 0, 0, 1];
 

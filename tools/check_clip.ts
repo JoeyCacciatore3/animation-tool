@@ -1,9 +1,9 @@
-// Checks a project's clip on its own skeleton through the core's sampler and forward kinematics — what the page will
-// show: the lowest point of each foot over the clip (on the ground, not under it or floating), how far the hips
+// Checks a project's clip — base and layers — on its own skeleton through the core's sampler and forward kinematics,
+// what the page will show: the lowest point of each foot over the clip (on the ground, not under it or floating), how far the hips
 // travel, and that no hand passes inside the body's middle (distance from the spine line).
 //   node tools/check_clip.ts PROJECT.json
 import { readFile } from "node:fs/promises";
-import { sampleClip } from "../packages/core/src/clip.ts";
+import { evaluateClip } from "../packages/core/src/clip.ts";
 import { readProject } from "../packages/core/src/project.ts";
 import { forwardKinematics } from "../packages/core/src/skeleton.ts";
 
@@ -17,7 +17,7 @@ let hipsMin = Infinity;
 let hipsMax = -Infinity;
 let handToSpine = Infinity;
 for (let f = 0; f <= clip.frames * 2; f += 1) {
-  const world = forwardKinematics(skeleton, sampleClip(clip, f / 2));
+  const world = forwardKinematics(skeleton, evaluateClip(clip, skeleton, f / 2));
   for (const name of Object.keys(low))
     low[name] = Math.min(low[name] ?? Infinity, world[at(name)]?.translation[1] ?? 0);
   const hips = world[at("pelvis")]?.translation[1] ?? 0;

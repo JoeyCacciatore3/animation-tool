@@ -29,8 +29,17 @@ export {
   readProject,
   readSkeleton,
 } from "./project.ts";
-export { CLIP_RATE, clipProblems, sampleClip, sampleRotation, sampleTranslation, withKey } from "./clip.ts";
-export type { Clip, Key, Track } from "./clip.ts";
+export {
+  CLIP_RATE,
+  clipProblems,
+  evaluateClip,
+  sampleClip,
+  sampleRotation,
+  sampleTranslation,
+  valueToKey,
+  withKey,
+} from "./clip.ts";
+export type { Clip, Key, Layer, Track, Tracks } from "./clip.ts";
 export type { Character, Project } from "./project.ts";
 export {
   PACKAGE_FILE_NAME,
