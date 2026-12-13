@@ -168,6 +168,36 @@ button:disabled {
 
 /* Test pieces can't be mistaken for finished ones (Joey, 2026-12-13: test hair "is not something we can ever approve
    for actual game quality"). */
+.track {
+  position: relative;
+}
+.track input[type="range"] {
+  width: 100%;
+}
+/* Keys as ticks under the frame bar; the picked joint's stand out. */
+.marks {
+  position: relative;
+  height: 0.5rem;
+  margin: 0 0.5rem;
+}
+.mark {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 0.5rem;
+  margin-left: -1px;
+  background: currentColor;
+  opacity: 0.45;
+}
+.mark.picked {
+  opacity: 1;
+  width: 3px;
+  background: #f0b429;
+}
+.frame {
+  font-variant-numeric: tabular-nums;
+}
+
 .test-only {
   margin: 0;
   padding: calc(var(--space) / 2) var(--space);

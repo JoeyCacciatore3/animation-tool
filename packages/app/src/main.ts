@@ -28,6 +28,7 @@ import {
 import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { CharacterView } from "./character-view.ts";
 import { h } from "./dom.ts";
+import { Timeline, previewPose } from "./timeline.ts";
 import { Viewport } from "./viewport.ts";
 
 let history = new History(newProject());
@@ -69,6 +70,20 @@ const viewport = new Viewport(viewHost, {
   onPick: (joint) => pick(joint),
   onRotated: (joint, rotation) => run("pose.rotate", { joint, rotation }),
 });
+/** The bones drawn (a model's or a character's) and the clip, as of the last draw — what playback moves. */
+let drawnBones: BoundSkeleton | null = null;
+let drawnClip: Project["clip"] = null;
+const timeline = new Timeline({
+  run: (name, args) => run(name, args ?? null),
+  say,
+  picked: () => viewport.picked,
+  project: () => project(),
+  preview: (frame) => {
+    if (drawnBones) applyPose(drawnBones, previewPose(project(), frame));
+  },
+});
+// Added before the character view's springs, so they react to the pose playback has just set.
+viewport.onFrame((seconds) => timeline.tick(seconds, drawnClip));
 const characterView = new CharacterView(viewport, () => draw(), fail);
 
 document.body.append(
@@ -109,6 +124,7 @@ document.body.append(
         h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose"),
       ),
     ),
+    timeline.element,
     h("section", { class: "grow" }, h("h2", {}, "Joints"), jointList, jointInfo, resetJointButton),
     status,
   ),
@@ -140,6 +156,7 @@ function begin(doc: Project, name: string | null): void {
 
 /** Runs a command; a refusal changes nothing and is said in the panel. */
 function run(name: string, args: Parameters<Commands["run"]>[1] = null): void {
+  timeline.stop(false); // an edit works on the frame the project is at, not one playback passed through
   try {
     commands.run(name, args);
     say("");
@@ -150,6 +167,7 @@ function run(name: string, args: Parameters<Commands["run"]>[1] = null): void {
 }
 
 function step(direction: "undo" | "redo"): void {
+  timeline.stop(false);
   const done = direction === "undo" ? history.undo() : history.redo();
   if (!done) say(`nothing to ${direction}`);
   draw();
@@ -169,9 +187,11 @@ function draw(): void {
   const current = project();
   showModelOf(current);
   const characterBound = characterView.sync(current);
-  if (shown && shown.model === current.model) applyPose(shown.bound, current);
-  else if (characterBound) applyPose(characterBound, current);
+  drawnBones = shown && shown.model === current.model ? shown.bound : characterBound;
+  drawnClip = current.clip;
+  if (drawnBones && !timeline.playing) applyPose(drawnBones, current);
   drawCharacterControls(current);
+  timeline.draw();
   undoButton.disabled = !history.canUndo;
   redoButton.disabled = !history.canRedo;
   unsaved.textContent = isUnsaved() ? "· unsaved" : "";
@@ -441,6 +461,13 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     step("redo");
   } else if (event.key === "Escape") pick(null);
+  // Blender's keys: Space plays or stops, ← → step a frame, I keys the pose. A focused button takes Space itself.
+  else if (event.key === " " && !mod && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    timeline.toggle();
+  } else if (event.key === "ArrowLeft" && !mod) timeline.stepFrame(-1);
+  else if (event.key === "ArrowRight" && !mod) timeline.stepFrame(1);
+  else if (key === "i" && !mod) run("key.pose", {});
 });
 
 // Closing or reloading the tab with unsaved work: the browser asks first (HTML spec, "beforeunload").

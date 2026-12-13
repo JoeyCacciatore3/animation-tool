@@ -56,7 +56,7 @@ export class Viewport {
   #dots: Mesh[] = [];
   #bones: ReadonlyMap<string, Bone> = new Map();
   #picked: string | null = null;
-  #onFrame: ((seconds: number) => void) | null = null;
+  #onFrame: ((seconds: number) => void)[] = [];
   #lastFrame: number | null = null;
 
   constructor(host: HTMLElement, events: ViewportEvents) {
@@ -125,7 +125,7 @@ export class Viewport {
     await this.#renderer.setAnimationLoop((now: number) => {
       const seconds = this.#lastFrame === null ? 0 : (now - this.#lastFrame) / 1000;
       this.#lastFrame = now;
-      this.#onFrame?.(seconds);
+      for (const callback of this.#onFrame) callback(seconds);
       this.#orbit.update();
       this.#placeDots();
       this.#renderer.render(this.#scene, this.#camera);
@@ -185,9 +185,10 @@ export class Viewport {
     else this.#gizmo.detach();
   }
 
-  /** Called before each drawn frame with the seconds since the last one (what moves by itself, such as springs). */
-  onFrame(callback: ((seconds: number) => void) | null): void {
-    this.#onFrame = callback;
+  /** Adds a callback run before each drawn frame with the seconds since the last one (what moves by itself: playback,
+   * then springs reacting to it), in the order added. */
+  onFrame(callback: (seconds: number) => void): void {
+    this.#onFrame.push(callback);
   }
 
   get picked(): string | null {

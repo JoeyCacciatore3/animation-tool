@@ -87,7 +87,12 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
      position only where a joint travels), `key.delete`, `pose.move`; the view now applies positions too. Tests: keys hit
      exactly, no overshoot at a held key (fails with the clamp removed), same speed through a key and through a loop's
      seam, the short way round, stable at no rotation, round-trip through a saved file. One clip per project for now;
-     how clips gather into a library is decided when the library is built. Next: the timeline in the page.
+     how clips gather into a library is decided when the library is built. **Timeline built 2026-12-13**
+     (`app/src/timeline.ts`): a Clip section — new clip (length, loop), a frame bar with the keys marked under it (the
+     picked joint's highlighted), step a frame or to the next/previous key, play and stop, Key pose, Key joint, Delete
+     key, length and loop. Keys as Blender's: Space, ← →, I. Scrubbing and playback only preview (sampled between
+     frames, no undo step per frame) and settle with one `frame.set` when the gesture ends; any edit or undo stops
+     playback first. Playback runs before the springs each frame, so hair reacts to the motion.
    - **2c** export a GLB — the original file with our clip added, sampled at 60 Hz as LINEAR keys (glTF's cubic spline
      works per component, so it can't hold log-space curves; spec "Animation Samplers"), targeting nodes by index; a
      joint stored as a `matrix` written back as its translation, rotation and scale (only those can be animated — spec
