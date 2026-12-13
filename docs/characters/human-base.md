@@ -1,0 +1,73 @@
+# The human base — DRAFT for Joey (2026-12-13)
+_The template every normal human is built on; Nate is its first member (`nate.md`). From research `../research.md`
+§3l–§3m and Joey's decisions (research §4, README). Every line marked ⚠ is a proposal until Joey approves it; the
+rest is decided or measured. When approved, the numbers and names move into one config file the build scripts read
+(`blender-game-characters` §1)._
+
+## 1. What it must do (Joey, 2026-12-13)
+Change hair; open and close the mouth; open and close the eyes; change clothes — built right from the start, every
+variation tested early. Normal human proportions; the hard areas (hair, eyes, tongue) kept simple. Free and open
+material as the base, no paid assets.
+
+## 2. The body
+- **Topology: MakeHuman hm08** (CC0): the body 13,378 quads, closed, mirror-symmetric, with eye openings, real lids
+  and a mouth bag; its own UV layout. Its helper pieces give the eyeballs, teeth and tongue. Build-time helpers
+  (joint cubes, tights and skirt shells, the hair shell) never ship.
+- **Shape:** hm08's CC0 shape targets reshape it into each person; Nate is then wrapped onto his own shape (clean-v1 is
+  the target). One topology for everyone, so UVs, weights, face shapes and every carried piece stay valid. ⚠
+- **Rest pose:** hm08's A-pose (upper arms ~50° below horizontal, elbows slightly bent, legs ~8° apart — measured
+  from its joint cubes). One rest pose for the whole family (`animation-systems` §1). ⚠
+- **Units:** metres; Nate about 1.78 m (hm08 as shipped is 1.67 m).
+- **Triangle budget: open** — no game chosen, so no device to measure on. Full hm08 detail (~26.8k body triangles)
+  until a budget exists; lighter versions are a later step that must keep the face and joint loops.
+
+## 3. The skeleton ⚠
+- **Core: the Unreal mannequin layout, 53 joints, with its names** — the layout MakeHuman's `game_engine` rig and
+  Quaternius's packs share joint for joint (research §3l), so clips retarget by name to the widest set of tools:
+  `root` (on the ground, for root motion) → `pelvis` → `spine_01..03` → `neck_01` → `head`; per side `clavicle`,
+  `upperarm`, `lowerarm`, `hand`, three joints per finger (`thumb`, `index`, `middle`, `ring`, `pinky` `_01..03`);
+  `thigh`, `calf`, `foot`, `ball`. Side suffix `_l`/`_r` — Blender's mirror tools read it (its manual: an underscore
+  and lower-case l/r is a valid pair).
+- **Added for the face** (VRM 1.0's optional humanoid joints): `jaw`, `eye_l`, `eye_r`, children of `head`.
+- **Twist joints:** extra children of the upper arm, forearm, thigh and calf, their rotation baked into every clip;
+  how many is set by a roll test on our mesh (skill `blender-game-characters`, its limb-twist reference §3), not chosen
+  now.
+- **Placed from hm08's joint cubes**, so the joints follow every reshaped body.
+- **Mapped once to VRM's humanoid names** (`hips`, `leftUpperArm` …) as a table, for tools that read VRM.
+- Gameplay points (hand, weapon, tool, bow — DESIGN §3) wait for the first game.
+
+## 4. Face ⚠ (decided in outline by Joey, 2026-12-13 — research §4)
+| Part | How it moves | Data |
+|---|---|---|
+| Eyeballs | turned by `eye_l` / `eye_r` (looking around) | separate pieces, 100 % on their eye joint; painted iris and pupil, simple |
+| Lids | blink shapes `blinkLeft`, `blinkRight` (VRM names) | hm08's eye-closure targets — tested: clean closure, lashes follow |
+| Lashes and brows | lashes ride the lid shapes; brows painted on the skin | — |
+| Jaw | `jaw` joint opens the mouth | lower face weighted to `jaw` |
+| Teeth | upper on `head`, lower on `jaw` | hm08 helper pieces |
+| Tongue | **static**, carried by `jaw` | no joints or shapes of its own |
+| Talking, expressions | later, only when needed: a few shapes (VRM's `aa ih ou ee oh`, emotions) | each ~0.46 MB of GPU memory per distinct body in three.js r187 |
+
+## 5. Hair ⚠
+One solid sculpted piece per style, on `head`. Long locks add a spring chain: the style's file carries the shared
+skeleton plus its own chain joints under `head` and the spring settings (VRMC_springBone's data: stiffness, gravity,
+drag, hit radius); the body carries the colliders once (head sphere, neck and chest capsules) for every style. Springs
+run at a fixed step. Under headgear, the hair is cut by the headgear's cover volume (skill `blender-game-characters`, its garments
+reference §6).
+
+## 6. Clothes and gear ⚠
+- The body stays whole; each garment is its own mesh on the same skeleton, weights copied from the body, a hide mask
+  in the body's UV space for the skin it covers, an integer layer, and a squash shape for inner layers (skill
+  `blender-game-characters`, its garments reference §1–3). **The body's UVs freeze when the first garment exists.**
+- Slots: `top`, `bottom`, `shoes`, `hair`, plus gear (Nate's satchel and strap). One base shape per slot; other styles
+  of that slot keep its fixed zones (waist, ankle, collar) so any top works with any bottom (§8 there).
+- A piece with joints of its own (a coat tail) works like hair (§5), its chain under the nearest core joint.
+
+## 7. First build — rough, every feature present ⚠
+Before any polish: hm08 at Nate's height with the skeleton above; blink shapes; jaw; eyeballs on their joints; two
+hairstyles (one short and rigid, one with a spring chain); two tops and one bottom with hide masks. Exported to GLB,
+read back and checked (joint names and rest, `mesh.weights` all zero, hide masks), then loaded in our tool: swap hair,
+swap tops, blink, open the jaw, turn the eyes, play a test pose. What breaks is fixed and written down before step 8.
+
+## 8. Then
+Nate's real shape (wrap onto clean-v1), weights with the soft cap, twist roll test, UV-based colour zones and textures,
+his own garments and gear, a lighter version once a budget exists.

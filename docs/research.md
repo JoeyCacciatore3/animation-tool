@@ -413,6 +413,26 @@ automatic remesher can't give a family template its face rings or shared topolog
   proportions against Nate's stylised ones (wrap onto his shape, the image-to-3D mesh as the fit target); the face
   method (bones, morphs or both) for glTF and three.js; where a swappable piece's own bones live (hair springs).
 
+## 3m. Joints for swappable pieces, twist and springs (read 2026-12-13)
+- **glTF skins** (the 2.0 spec, §3.7.3 and §5.28, fetched and read): each skin's joints "MUST have a common parent
+  node … called common root"; a joint node may carry other nodes; a skin's joint order matches its inverse bind
+  matrices. Each mesh has its own skin, so a piece's file can hold the shared skeleton plus joints of its own, and a
+  loader binds it to the body's joints by name (as `garments-and-gear.md` §3 step 4 gates it: same names, order and
+  inverse binds as the body). **Morph displacements "MUST be applied before … skinning"** — shapes first, then joints.
+- **Springs — VRMC_springBone 1.0** (its spec, read; status Complete): a spring is a chain of ordinary nodes, each with
+  `stiffness`, `gravityPower`, `gravityDir`, `dragForce`, `hitRadius`; colliders are spheres and capsules on any node,
+  grouped and listed per chain; a `center` node makes a chain move with, say, the head instead of the world. Its
+  reference update (non-normative) is Verlet with inertia `(currentTail − prevTail) · (1 − dragForce)` applied per
+  frame, so its look depends on the frame rate unless stepped at a fixed rate (`animation-systems` §4: halflife
+  dampers). Implementations named: UniVRM, three-vrm.
+- **So, for a piece with its own joints** ⚠: the piece's file carries the shared skeleton (identical names and rest)
+  plus its extra joints under one shared joint (fringe chain under `head`, coat tail under `pelvis`) and its spring
+  data; the body carries the colliders once for every piece. Loading attaches the extra joints under the named body
+  joint.
+- **Twist** (`blender-game-characters` `references/limb-twist.md`): twist joints as extra children of the limb segment,
+  their rotation baked into every clip (glTF has no constraints; its skinning is linear blend); humanoid joints and
+  their keys untouched, so engine humanoid maps still work; the count set by a roll test on our own mesh.
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
@@ -441,5 +461,10 @@ automatic remesher can't give a family template its face rings or shared topolog
   aspects that maybe more difficult or cost more triangles … highly detailed work often appears odd and looks strange
   when it comes to certain areas such as hair and eyes". Normal adult proportions; hair, eyes and other hard areas
   simplified. The base topology is hm08 (§3l), free and open, built on into our own.
+- **Decided — the face, kept simple** (Joey, 2026-12-13: "This sounds ok but things like tounges may be slightly
+  overkill … the tounge probably looks better not moving"): eyeballs as separate pieces turned by two eye bones; simple
+  painted iris and pupil; blink as two shapes (left, right); a jaw bone opens the mouth; **the tongue is static** —
+  carried by the jaw, no bones or shapes of its own; talking shapes and expressions only when needed, a few shapes,
+  not face bones; hair as one solid sculpted piece per style, spring joints only for long locks.
 - **Not decided:** the games (so the device and the triangle budget), the family list, capture from video (free,
   commercial-use tools only).

@@ -42,6 +42,6 @@ zone — so he reads under a lit or a toon look alike. No logos; nothing borrowe
 2. One approved front image (flat light, plain background, A-pose, open empty hands); other views made from it
    (`model-from-reference` §2). **Chosen: try 2, seed 2** (Joey, 2026-12-12), with the towel and the teal seam removed
    by an edit of it (`../../tools/characters/nate/reference-notes.md`).
-3. The human base skeleton — our own design, Blender `.L`/`.R` names, twist joints, three-joint fingers, toes, jaw, eyes.
+3. The human base — body, skeleton, face, hair and clothes: `human-base.md` (draft for Joey, 2026-12-13).
 4. The body, then garments and gear; skin weights (soft cap); GLB export, read back and checked.
 5. Into the tool: posed, then the test body for build step 2b onward (`../DESIGN.md` §6).
