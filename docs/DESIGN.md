@@ -1,4 +1,4 @@
-# Design — DRAFT for Joey (2026-12-12), nothing built
+# Design — DRAFT for Joey (2026-12-12), built a step at a time (§6)
 _Built from `research.md` (§ numbers below are that file's) and skill `animation-systems`. Every line here is a
 proposal until Joey approves it; ⚠ marks the agent's own suggestions. Decisions already made: `../README.md`._
 
@@ -60,10 +60,33 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
    file (version 1) and its commands (`model.open`, `pose.rotate`, `pose.reset-joint`, `pose.reset`) in `core`; the
    command list in `commands`; the file server in `server` (projects and GLB models in `~/Desktop/animation-tool-data`,
    guarded against other web pages); the page — open a .glb, pick a joint by its dot or name, turn it with the rotate
-   gizmo, undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), reset, save and open. **For the export step:**
-   three.js's loader strips `.`, `:`, `/`, `[`, `]` and spaces from node names (`upperarm.l` → `upperarml`), so the
-   tool's joint names can differ from the file's; the export maps them back to the file's own names.
-2. Posing: drag points with the solver stack, mirror, keys on a timeline, playback; export GLB.
+   gizmo, undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), reset, save and open.
+2. Posing: drag points with the solver stack, mirror, keys on a timeline, playback; export GLB. In five pieces, each
+   shown to Joey before the next (2026-12-12):
+   - **2a — the skeleton read from the file itself. Built 2026-12-12.** `core/src/gltf.ts` reads the .glb container
+     and the joints its skins name, in the scene three.js shows, with the file's own names and node indices (three.js's
+     loader strips `.`, `:`, `/`, `[`, `]` and spaces — 70 of the 71 joints of a Rigify human; the page now finds each
+     bone by node through the loader's `parser.associations`). Each joint keeps `between`: the nodes above it that are
+     not joints, such as an exporter's armature node. A node stored as a `matrix` is read as its translation, rotation
+     and scale (the spec requires it to decompose). Project file version 2. Checked on real files: joint positions by
+     the core's forward kinematics against three.js's bones — within 2.5e-7 m on the Rigify human, 9.2e-6 m on
+     Mesh2Motion's horse, whose joints carry Blender's float noise of ~1e-7 in uneven scales (all scales set to 1:
+     5e-7 m). The core carries scale per axis without shear, as game runtimes do; a rig with real uneven scale under a
+     turned child would show that gap larger.
+   - **2b** clips and keys — 60 frames a second, a rotation track per joint and a position track where a joint travels;
+     log-space Hermite curves, Catmull-Rom tangents, monotone clamp (`animation-systems` §3); a timeline to key, scrub,
+     play and loop.
+   - **2c** export a GLB — the original file with our clip added, sampled at 60 Hz as LINEAR keys (glTF's cubic spline
+     works per component, so it can't hold log-space curves; spec "Animation Samplers"), targeting nodes by index; a
+     joint stored as a `matrix` written back as its translation, rotation and scale (only those can be animated — spec
+     "Animation Channels"); checked by reading it back against our own evaluation.
+   - **2d** mirror — pairs found by Blender's left/right naming rules and confirmed by mirrored rest positions; each
+     bone's turn from rest, in model space, reflected across the body's middle and put on the partner over its own rest
+     (works whatever way each bone's axes point); copy a side, flip the pose, mirror switch on edits.
+   - **2e** drag to pose — a chain of adjustable length follows the dragged joint: two-joint chains by Holden's
+     analytic solve (bend axis from the knee's own direction), longer ones by FABRIK with rotations rebuilt as the
+     smallest turn from the pose; dragging the hips keeps pinned feet in place. Stiffness, limits and preferred bend
+     wait for the human base family's data.
 3. The agent's bridge to the same commands.
 4. The slider family, pose library, curves, motion paths, retime.
 5. Layers and scenario variants; checks on the timeline.

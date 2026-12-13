@@ -5,7 +5,8 @@ again when the workspace is made. Nothing here is built yet._
 
 ## The workspace — built 2026-12-12 (the foundation step)
 - **pnpm workspaces**, packages in `packages/`, named `@anim/*`: `core` (the animation data and math — no DOM, no
-  renderer, no Node built-ins; today the rotation log and exp, `rotation.ts`), `commands` (transactions, undo and
+  renderer, no Node built-ins: rotations, the skeleton and forward kinematics, reading a .glb's skeleton, the project
+  and its commands; the web-standard globals it uses are declared one by one in `web-globals.d.ts`), `commands` (transactions, undo and
   redo on plain JSON documents, `history.ts` — nothing about animation; the map editor's share, `DESIGN.md` §7),
   `app` (the page: three.js view and panel, `pnpm dev` → http://127.0.0.1:5180), `server` (the file API the dev
   server mounts at `/api` — projects and GLB models in `~/Desktop/animation-tool-data`, or `ANIM_TOOL_DATA`; the

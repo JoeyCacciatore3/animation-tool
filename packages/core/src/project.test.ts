@@ -1,12 +1,13 @@
 import { Commands, History } from "@anim/commands";
 import { describe, expect, it } from "vitest";
 import { newProject, projectCommands, readProject } from "./project.ts";
-import type { Skeleton } from "./skeleton.ts";
+import { IDENTITY, type Skeleton } from "./skeleton.ts";
 
+const rest = { between: IDENTITY, restRotation: [0, 0, 0, 1], restScale: [1, 1, 1] } as const;
 const skeleton: Skeleton = {
   joints: [
-    { name: "hips", parent: -1, restTranslation: [0, 1, 0], restRotation: [0, 0, 0, 1], restScale: [1, 1, 1] },
-    { name: "spine", parent: 0, restTranslation: [0, 0.2, 0], restRotation: [0, 0, 0, 1], restScale: [1, 1, 1] },
+    { name: "hips", node: 1, parent: -1, restTranslation: [0, 1, 0], ...rest },
+    { name: "spine", node: 2, parent: 0, restTranslation: [0, 0.2, 0], ...rest },
   ],
 };
 
@@ -66,7 +67,10 @@ describe("project commands", () => {
     const saved: unknown = JSON.parse(JSON.stringify(history.doc));
     expect(readProject(saved)).toEqual(history.doc);
     expect(() => readProject({ format: "something-else" })).toThrow(/not an animation-tool project/);
-    expect(() => readProject({ ...newProject(), version: 2 })).toThrow(/version 2/);
+    expect(() => readProject({ ...newProject(), version: 1 })).toThrow(/version 1 — this tool reads version 2/);
+    // A version-1 joint: no model node (JSON drops the undefined).
+    const noNode = { ...newProject(), skeleton: { joints: [{ ...skeleton.joints[0], node: undefined }] } };
+    expect(() => readProject(JSON.parse(JSON.stringify(noNode)))).toThrow(/"hips" has no model node/);
   });
 
   it("lists every command with a summary, for the menus and the agent", () => {

@@ -49,6 +49,9 @@ export async function uploadModel(file: File): Promise<string> {
   return file.name;
 }
 
-export function modelUrl(name: string): string {
-  return `/api/models/${encodeURIComponent(name)}`;
+/** The bytes of a model in the data folder. */
+export async function loadModel(name: string): Promise<ArrayBuffer> {
+  const response = await fetch(`/api/models/${encodeURIComponent(name)}`);
+  if (!response.ok) await reply(response); // throws the server's reason
+  return response.arrayBuffer();
 }

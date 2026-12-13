@@ -2,11 +2,20 @@
 // Every button, key and drag runs a command; after each, everything shown is drawn again from the project
 // (docs/DESIGN.md §2).
 import { Commands, History } from "@anim/commands";
-import { newProject, projectCommands, readProject, toScaledAngleAxis, type Project } from "@anim/core";
+import {
+  newProject,
+  projectCommands,
+  readGlb,
+  readProject,
+  skeletonFromGltf,
+  toScaledAngleAxis,
+  type Project,
+  type Skeleton,
+} from "@anim/core";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { listProjects, loadProject, modelUrl, saveProject, uploadModel } from "./api.ts";
+import { listProjects, loadModel, loadProject, saveProject, uploadModel } from "./api.ts";
+import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { h } from "./dom.ts";
-import { applyPose, skeletonFromScene, type BoundSkeleton } from "./skeleton-from-three.ts";
 import { Viewport } from "./viewport.ts";
 
 let history = new History(newProject());
@@ -152,10 +161,13 @@ function depthOf(current: Project, parent: number): number {
 
 const loader = new GLTFLoader();
 
-/** Loads `name` from the data folder into the view and returns its skeleton, bound to its bones. */
+/** Loads `name` from the data folder into the view and returns its skeleton, read from the file by core and bound to
+ * the bones three.js built from the same bytes. */
 async function showModel(name: string): Promise<BoundSkeleton> {
-  const gltf = await loader.loadAsync(modelUrl(name));
-  const next = skeletonFromScene(gltf.scene);
+  const bytes = await loadModel(name);
+  const skeleton = skeletonFromGltf(readGlb(new Uint8Array(bytes)).json);
+  const gltf = await loader.parseAsync(bytes, "");
+  const next = bindSkeleton(skeleton, gltf.scene, gltf.parser.associations);
   viewport.show(gltf.scene, next.bones);
   bound = next;
   shownModel = name;
@@ -209,8 +221,9 @@ async function open(): Promise<void> {
     viewport.pick(null);
     if (opened.model && opened.model !== shownModel) {
       const next = await showModel(opened.model);
-      const missing = (opened.skeleton?.joints ?? []).filter((j) => !next.bones.has(j.name)).map((j) => j.name);
-      if (missing.length > 0) say(`opened "${name}" — the model has no joint ${missing.join(", ")}`, true);
+      const changed = skeletonChanges(opened.skeleton, next.skeleton);
+      if (changed.length > 0)
+        say(`opened "${name}" — the model file no longer matches the project: ${changed.join(", ")}`, true);
       else say(`opened "${name}"`);
     } else {
       if (!opened.model) {
@@ -224,6 +237,12 @@ async function open(): Promise<void> {
     fail(error);
   }
   draw();
+}
+
+/** The project's joints the model file now has under another name or not at all, by node. */
+function skeletonChanges(saved: Skeleton | null, file: Skeleton): string[] {
+  const inFile = new Map(file.joints.map((j) => [j.node, j.name]));
+  return (saved?.joints ?? []).filter((j) => inFile.get(j.node) !== j.name).map((j) => `${j.name} (node ${j.node})`);
 }
 
 async function refreshList(): Promise<void> {

@@ -4,10 +4,11 @@
 // (docs/DESIGN.md §3, §6).
 import type { CommandSpec, Json } from "@anim/commands";
 import { quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
-import { skeletonProblems, type Joint, type Skeleton } from "./skeleton.ts";
+import { skeletonProblems, type Joint, type Skeleton, type Transform } from "./skeleton.ts";
 
 export const PROJECT_FORMAT = "animation-tool/project";
-export const PROJECT_VERSION = 1;
+/** 2: each joint carries its model node and the transform of the nodes between it and its parent joint. */
+export const PROJECT_VERSION = 2;
 
 export type Project = {
   readonly format: typeof PROJECT_FORMAT;
@@ -37,17 +38,29 @@ function isQuatShape(value: unknown): value is Quat {
   return isNumbers(value, 4);
 }
 
+function readTransform(value: unknown): Transform | null {
+  if (!isRecord(value)) return null;
+  const { translation, rotation, scale } = value;
+  if (!isVec3(translation) || !isQuatShape(rotation) || !isVec3(scale)) return null;
+  return { translation: [...translation], rotation: [...rotation], scale: [...scale] };
+}
+
 function readJoint(value: unknown, i: number): Joint {
   if (!isRecord(value)) throw new Error(`joint ${i} is not an object`);
-  const { name, parent, restTranslation, restRotation, restScale } = value;
+  const { name, node, parent, restTranslation, restRotation, restScale } = value;
   if (typeof name !== "string") throw new Error(`joint ${i} has no name`);
+  if (typeof node !== "number") throw new Error(`joint "${name}" has no model node`);
   if (typeof parent !== "number") throw new Error(`joint "${name}" has no parent index`);
+  const between = readTransform(value["between"]);
+  if (!between) throw new Error(`joint "${name}" has a transform above it of the wrong shape`);
   if (!isVec3(restTranslation) || !isQuatShape(restRotation) || !isVec3(restScale))
     throw new Error(`joint "${name}" has a rest transform of the wrong shape`);
   // Copied, so the skeleton holds only these fields whatever else the JSON carried.
   return {
     name,
+    node,
     parent,
+    between,
     restTranslation: [...restTranslation],
     restRotation: [...restRotation],
     restScale: [...restScale],
