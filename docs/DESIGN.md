@@ -80,7 +80,14 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
      turned child would show that gap larger.
    - **2b** clips and keys — 60 frames a second, a rotation track per joint and a position track where a joint travels;
      log-space Hermite curves, Catmull-Rom tangents, monotone clamp (`animation-systems` §3); a timeline to key, scrub,
-     play and loop.
+     play and loop. **Core built 2026-12-13** (`core/src/clip.ts`, project version 4): keys at whole frames; a clip's
+     length and loop flag (a loop's last frame is its first, the last key leading into the first with no seam); an
+     end that doesn't loop holds still. Commands `clip.new`, `clip.set`, `frame.set` (keyed joints take the clip's
+     values, unkeyed joints keep their pose, as in Blender), `key.pose` (default: every joint posed or keyed; a
+     position only where a joint travels), `key.delete`, `pose.move`; the view now applies positions too. Tests: keys hit
+     exactly, no overshoot at a held key (fails with the clamp removed), same speed through a key and through a loop's
+     seam, the short way round, stable at no rotation, round-trip through a saved file. One clip per project for now;
+     how clips gather into a library is decided when the library is built. Next: the timeline in the page.
    - **2c** export a GLB — the original file with our clip added, sampled at 60 Hz as LINEAR keys (glTF's cubic spline
      works per component, so it can't hold log-space curves; spec "Animation Samplers"), targeting nodes by index; a
      joint stored as a `matrix` written back as its translation, rotation and scale (only those can be animated — spec

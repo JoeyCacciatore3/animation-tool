@@ -58,11 +58,15 @@ describe("bindSkeleton", () => {
       ...newProject(),
       model: "x.glb",
       skeleton,
-      pose: { rotations: { "thigh.L": [0, 0, Math.SQRT1_2, Math.SQRT1_2] } },
+      pose: { rotations: { "thigh.L": [0, 0, Math.SQRT1_2, Math.SQRT1_2] }, translations: { hips: [0, 0.9, 0.3] } },
     };
     bound.bones.get("hips")?.quaternion.set(1, 0, 0, 0);
+    bound.bones.get("thigh.L")?.position.set(5, 5, 5);
     applyPose(bound, posed);
     expect(bound.bones.get("thigh.L")?.quaternion.toArray()).toEqual([0, 0, Math.SQRT1_2, Math.SQRT1_2]);
     expect(bound.bones.get("hips")?.quaternion.toArray()).toEqual([0, 0, 0, 1]);
+    expect(bound.bones.get("hips")?.position.toArray()).toEqual([0, 0.9, 0.3]);
+    const thigh = skeleton.joints.find((j) => j.name === "thigh.L")?.restTranslation;
+    expect(bound.bones.get("thigh.L")?.position.toArray()).toEqual(thigh ? [...thigh] : null);
   });
 });

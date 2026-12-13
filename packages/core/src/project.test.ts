@@ -27,6 +27,94 @@ function dressed(): { history: History; commands: Commands } {
   return s;
 }
 
+function animating(): { history: History; commands: Commands } {
+  const s = session();
+  s.commands.run("model.open", { model: "hero.glb", skeleton });
+  s.commands.run("clip.new", { frames: 60, loop: false });
+  return s;
+}
+
+describe("clip commands", () => {
+  const turned = [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)]; // 45° about z
+
+  it("keys a pose at two frames and shows the clip's values between them", () => {
+    const { history, commands } = animating();
+    commands.run("key.pose", { joints: ["spine"] }); // frame 0: rest
+    commands.run("frame.set", { frame: 30 });
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("key.pose", {});
+    commands.run("frame.set", { frame: 15 });
+    const q = readProject(history.doc).pose.rotations["spine"];
+    expect(q?.[3]).toBeCloseTo(Math.cos(Math.PI / 16), 6); // halfway in angle: 22.5°, from symmetric still ends
+  });
+
+  it("keys the hips' position where they travel, and leaves other joints' positions unkeyed", () => {
+    const { history, commands } = animating();
+    commands.run("pose.move", { joint: "hips", translation: [0, 0.95, 0] });
+    commands.run("key.pose", {});
+    commands.run("frame.set", { frame: 60 });
+    commands.run("pose.move", { joint: "hips", translation: [0, 0.95, 1.2] });
+    commands.run("key.pose", {});
+    commands.run("frame.set", { frame: 30 });
+    const project = readProject(history.doc);
+    expect(project.pose.translations["hips"]?.[2]).toBeCloseTo(0.6, 9);
+    expect(project.clip?.tracks["spine"]).toBeUndefined();
+  });
+
+  it("keeps an unkeyed joint's pose across frames, as Blender does, and undoes a frame change whole", () => {
+    const { history, commands } = animating();
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("frame.set", { frame: 10 });
+    expect(readProject(history.doc).pose.rotations["spine"]?.[2]).toBeCloseTo(turned[2] ?? 0, 9);
+    history.undo();
+    expect(readProject(history.doc).frame).toBe(0);
+  });
+
+  it("a loop's last frame is its first: keying there writes frame 0", () => {
+    const { history, commands } = session();
+    commands.run("model.open", { model: "hero.glb", skeleton });
+    commands.run("clip.new", { frames: 40, loop: true });
+    commands.run("frame.set", { frame: 40 });
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("key.pose", {});
+    expect(readProject(history.doc).clip?.tracks["spine"]?.rotation?.map((k) => k.frame)).toEqual([0]);
+  });
+
+  it("deletes keys, dropping an empty track, and refuses what isn't there", () => {
+    const { history, commands } = animating();
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("key.pose", {});
+    commands.run("key.delete", { joint: "spine" });
+    expect(readProject(history.doc).clip?.tracks).toEqual({});
+    expect(() => commands.run("key.delete", { joint: "spine" })).toThrow(/no key at frame 0/);
+  });
+
+  it("refuses, changing nothing: a frame outside the clip, a clip too short for its keys, keying with no clip", () => {
+    const { history, commands } = animating();
+    commands.run("frame.set", { frame: 50 });
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("key.pose", {});
+    const before = history.doc;
+    expect(() => commands.run("frame.set", { frame: 61 })).toThrow(/whole frame from 0 to 60/);
+    expect(() => commands.run("frame.set", { frame: 2.5 })).toThrow(/whole frame/);
+    expect(() => commands.run("clip.set", { frames: 40 })).toThrow(/not a frame of the clip/);
+    expect(history.doc).toBe(before);
+    const fresh = session();
+    fresh.commands.run("model.open", { model: "hero.glb", skeleton });
+    expect(() => fresh.commands.run("key.pose", {})).toThrow(/no clip is open/);
+  });
+
+  it("round-trips through a saved file, and opening a model drops the clip", () => {
+    const { history, commands } = animating();
+    commands.run("pose.rotate", { joint: "spine", rotation: turned });
+    commands.run("key.pose", {});
+    const saved = JSON.parse(JSON.stringify(history.doc));
+    expect(readProject(saved)).toEqual(readProject(history.doc));
+    commands.run("model.open", { model: "other.glb", skeleton });
+    expect(readProject(history.doc).clip).toBeNull();
+  });
+});
+
 describe("character commands", () => {
   it("opens a character wearing nothing, face and pose at rest, in place of a model", () => {
     const { history, commands } = session();
@@ -145,7 +233,7 @@ describe("project commands", () => {
     const saved: unknown = JSON.parse(JSON.stringify(history.doc));
     expect(readProject(saved)).toEqual(history.doc);
     expect(() => readProject({ format: "something-else" })).toThrow(/not an animation-tool project/);
-    expect(() => readProject({ ...newProject(), version: 2 })).toThrow(/version 2 — this tool reads version 3/);
+    expect(() => readProject({ ...newProject(), version: 3 })).toThrow(/version 3 — this tool reads version 4/);
     // A version-1 joint: no model node (JSON drops the undefined).
     const noNode = { ...newProject(), skeleton: { joints: [{ ...skeleton.joints[0], node: undefined }] } };
     expect(() => readProject(JSON.parse(JSON.stringify(noNode)))).toThrow(/"hips" has no model node/);
@@ -163,6 +251,12 @@ describe("project commands", () => {
       "pose.rotate",
       "pose.reset-joint",
       "pose.reset",
+      "pose.move",
+      "clip.new",
+      "clip.set",
+      "frame.set",
+      "key.pose",
+      "key.delete",
     ]);
     expect(commands.list().every((c) => c.summary.length > 0)).toBe(true);
   });

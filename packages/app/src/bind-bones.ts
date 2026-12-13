@@ -31,12 +31,14 @@ export function bindSkeleton(skeleton: Skeleton, scene: Object3D, nodeOf: NodeOf
   return { skeleton, bones };
 }
 
-/** Sets every bone the project's skeleton names to its pose rotation, or its rest rotation where the pose has none. */
+/** Sets every bone the project's skeleton names to its pose rotation and position, or rest where the pose has none. */
 export function applyPose(bound: BoundSkeleton, project: Project): void {
   for (const joint of project.skeleton?.joints ?? []) {
     const bone = bound.bones.get(joint.name);
     if (!bone) continue;
     const [x, y, z, w] = project.pose.rotations[joint.name] ?? joint.restRotation;
     bone.quaternion.set(x, y, z, w);
+    const [tx, ty, tz] = project.pose.translations[joint.name] ?? joint.restTranslation;
+    bone.position.set(tx, ty, tz);
   }
 }

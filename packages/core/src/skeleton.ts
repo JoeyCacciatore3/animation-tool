@@ -1,6 +1,6 @@
 // A skeleton as plain data: joints in an order where every parent comes before its children, each with its rest
-// transform relative to its parent — glTF's node TRS, metres, Y up. A pose changes local rotations only; positions and
-// scales stay at rest (a joint that moves, like the hips travelling, arrives with root motion). Forward kinematics
+// transform relative to its parent — glTF's node TRS, metres, Y up. A pose changes local rotations, and the position
+// of a joint that travels (the hips); scales stay at rest. Forward kinematics
 // turns local transforms into model-space ones, the walk every IK solve, contact check and drawing starts from
 // (skill animation-systems §2; the glTF skin tutorial: joint matrix = global transform × inverse bind).
 import { quatMul, quatNormalize, quatRotate, type Quat, type Vec3 } from "./rotation.ts";
@@ -26,8 +26,11 @@ export type Joint = {
 
 export type Skeleton = { readonly joints: readonly Joint[] };
 
-/** Local rotations by joint name; a joint not named stays at its rest rotation. */
-export type Pose = { readonly rotations: { readonly [joint: string]: Quat } };
+/** Local rotations, and translations of joints that travel, by joint name; a joint not named stays at rest. */
+export type Pose = {
+  readonly rotations: { readonly [joint: string]: Quat };
+  readonly translations?: { readonly [joint: string]: Vec3 };
+};
 
 /** `child` expressed in `parent`'s space, carried out to the space `parent` is in. Scale is carried per axis without
  * shear — a parent scaled unevenly with a rotated child is not represented, as in game runtimes. */
@@ -88,7 +91,7 @@ export function forwardKinematics(skeleton: Skeleton, pose: Pose): Transform[] {
   const world: Transform[] = [];
   for (const joint of skeleton.joints) {
     const local: Transform = {
-      translation: joint.restTranslation,
+      translation: pose.translations?.[joint.name] ?? joint.restTranslation,
       rotation: pose.rotations[joint.name] ?? joint.restRotation,
       scale: joint.restScale,
     };

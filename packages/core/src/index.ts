@@ -17,7 +17,17 @@ export type { Quat, Vec3 } from "./rotation.ts";
 export { IDENTITY, forwardKinematics, skeletonProblems } from "./skeleton.ts";
 export { readGlb, skeletonFromGltf } from "./gltf.ts";
 export type { Joint, Pose, Skeleton, Transform } from "./skeleton.ts";
-export { PROJECT_FORMAT, PROJECT_VERSION, newProject, projectCommands, readProject, readSkeleton } from "./project.ts";
+export {
+  PROJECT_FORMAT,
+  PROJECT_VERSION,
+  newProject,
+  projectCommands,
+  readClip,
+  readProject,
+  readSkeleton,
+} from "./project.ts";
+export { CLIP_RATE, clipProblems, sampleClip, sampleRotation, sampleTranslation, withKey } from "./clip.ts";
+export type { Clip, Key, Track } from "./clip.ts";
 export type { Character, Project } from "./project.ts";
 export {
   PACKAGE_FILE_NAME,
