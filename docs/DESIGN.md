@@ -134,7 +134,16 @@ are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE
      for the agent's bridge (step 3) or Joey's ask.
    - **2d** mirror — pairs found by Blender's left/right naming rules and confirmed by mirrored rest positions; each
      bone's turn from rest, in model space, reflected across the body's middle and put on the partner over its own rest
-     (works whatever way each bone's axes point); copy a side, flip the pose, mirror switch on edits.
+     (works whatever way each bone's axes point); copy a side, flip the pose, mirror switch on edits. **Built
+     2026-12-13** (`core/src/mirror.ts`, command `pose.mirror` flip / left-to-right / right-to-left, three buttons
+     under Edit): pairs by Blender's side rules (`_l`, `.L`, `L_`, left/right), kept only where rest positions mirror
+     within 0.1 mm (measured: our five bodies exact, Quaternius's rig 0.0004 mm), which also finds the axis and plane.
+     Correction found while testing: reflecting each bone's world turn is right for a flip but mirrors a copied side
+     about the world, not the body, when the hips are turned — so each joint's own change (its local turn seen in model
+     axes with its parents at rest) is what is reflected. Checked: flip twice exact (10⁻¹⁵ m); a rig whose right arm
+     has other local axes mirrors exactly; refused, the naive copy-by-name fails the tests. Quaternius's walk and jog
+     aren't left/right symmetric (flip of frame f against f + half: 7.6 cm and 22.9 cm on their own rig), so mirroring
+     a borrowed half-cycle is an edit, not a no-op. The mirror switch for live edits comes with 2e.
    - **2e** drag to pose — a chain of adjustable length follows the dragged joint: two-joint chains by Holden's
      analytic solve (bend axis from the knee's own direction), longer ones by FABRIK with rotations rebuilt as the
      smallest turn from the pose; dragging the hips keeps pinned feet in place. Stiffness, limits and preferred bend

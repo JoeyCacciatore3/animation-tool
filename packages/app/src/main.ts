@@ -123,6 +123,29 @@ document.body.append(
         redoButton,
         h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose"),
       ),
+      h(
+        "div",
+        { class: "row", role: "group", "aria-label": "Mirror the pose" },
+        h("button", { type: "button", click: () => run("pose.mirror", { mode: "flip" }) }, "Flip pose"),
+        h(
+          "button",
+          {
+            type: "button",
+            title: "The character's left side, mirrored onto its right",
+            click: () => run("pose.mirror", { mode: "left-to-right" }),
+          },
+          "Left → right",
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            title: "The character's right side, mirrored onto its left",
+            click: () => run("pose.mirror", { mode: "right-to-left" }),
+          },
+          "Right → left",
+        ),
+      ),
     ),
     timeline.element,
     h("section", { class: "grow" }, h("h2", {}, "Joints"), jointList, jointInfo, resetJointButton),

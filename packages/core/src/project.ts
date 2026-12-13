@@ -17,6 +17,7 @@ import {
   type Track,
   type Tracks,
 } from "./clip.ts";
+import { findMirror, mirrorPose } from "./mirror.ts";
 import { angleBetween, quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
 import { skeletonProblems, type Joint, type Skeleton, type Transform } from "./skeleton.ts";
 
@@ -459,6 +460,19 @@ export const projectCommands: readonly CommandSpec[] = [
       const translation = readTranslation(args["translation"]);
       if (!translation) throw new Error("pose.move's translation is not three numbers");
       return [{ path: ["pose", "translations", joint], value: translation }];
+    },
+  },
+  {
+    name: "pose.mirror",
+    summary:
+      'Mirror the pose across the body\'s middle: "flip" swaps the sides; "left-to-right" or "right-to-left" copies one side onto the other.',
+    run: (doc, args) => {
+      const mode = isRecord(args) ? args["mode"] : undefined;
+      if (mode !== "flip" && mode !== "left-to-right" && mode !== "right-to-left")
+        throw new Error('pose.mirror needs { mode: "flip" | "left-to-right" | "right-to-left" }');
+      const project = readProject(doc);
+      const skeleton = currentSkeleton(doc);
+      return [{ path: ["pose"], value: mirrorPose(skeleton, findMirror(skeleton), project.pose, mode) }];
     },
   },
   {

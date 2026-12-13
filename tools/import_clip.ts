@@ -9,6 +9,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { readPackage, catalogueOf } from "../packages/core/src/character.ts";
+import { evaluateClip } from "../packages/core/src/clip.ts";
 import { animationsFromGltf, readGlb, skeletonFromGltf } from "../packages/core/src/gltf.ts";
 import { PROJECT_FORMAT, PROJECT_VERSION, readProject } from "../packages/core/src/project.ts";
 import { retargetClip } from "../packages/core/src/retarget.ts";
@@ -45,14 +46,16 @@ const exists = await access(out).then(
 );
 if (exists && !args.includes("--replace")) throw new Error(`${out} exists — pass --replace to overwrite it`);
 const layers = exists ? (readProject(JSON.parse(await readFile(out, "utf8"))).clip?.layers ?? []) : [];
+const withSource = { ...clip, layers, source: { file: basename(sourceFile), clip: clipName, licence } };
 const project = readProject({
   format: PROJECT_FORMAT,
   version: PROJECT_VERSION,
   model: null,
   character: { package: pkg.name, catalogue: catalogueOf(pkg), worn: {}, shapes: {} },
   skeleton: target,
-  pose: { rotations: {}, translations: {} },
-  clip: { ...clip, layers, source: { file: basename(sourceFile), clip: clipName, licence } },
+  // The pose shown is the clip at frame 0, as frame.set leaves it: the view draws the pose.
+  pose: evaluateClip(withSource, target, 0),
+  clip: withSource,
   frame: 0,
   layer: null,
 });

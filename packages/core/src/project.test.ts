@@ -363,6 +363,15 @@ describe("project commands", () => {
     expect(() => readProject(JSON.parse(JSON.stringify(noNode)))).toThrow(/"hips" has no model node/);
   });
 
+  it("refuses to mirror a skeleton with no left and right, or without a mode, changing nothing", () => {
+    const { history, commands } = session();
+    commands.run("model.open", { model: "hero.glb", skeleton });
+    const before = history.doc;
+    expect(() => commands.run("pose.mirror", { mode: "flip" })).toThrow(/no left and right joints/);
+    expect(() => commands.run("pose.mirror", {})).toThrow(/needs \{ mode/);
+    expect(history.doc).toBe(before);
+  });
+
   it("lists every command with a summary, for the menus and the agent", () => {
     const { commands } = session();
     const names = commands.list().map((c) => c.name);
@@ -376,6 +385,7 @@ describe("project commands", () => {
       "pose.reset-joint",
       "pose.reset",
       "pose.move",
+      "pose.mirror",
       "clip.new",
       "clip.set",
       "frame.set",
