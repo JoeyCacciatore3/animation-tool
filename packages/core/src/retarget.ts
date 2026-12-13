@@ -16,7 +16,6 @@ import type { GltfAnimation, GltfChannel } from "./gltf.ts";
 import { solveTwoBone } from "./ik.ts";
 import {
   angleBetween,
-  quatAbs,
   quatFromTo,
   quatInverse,
   quatMul,
@@ -25,7 +24,7 @@ import {
   type Quat,
   type Vec3,
 } from "./rotation.ts";
-import { compose, forwardKinematics, IDENTITY, type Pose, type Skeleton, type Transform } from "./skeleton.ts";
+import { compose, forwardKinematics, IDENTITY, toLocal, type Pose, type Skeleton, type Transform } from "./skeleton.ts";
 
 export type RetargetOptions = {
   /** Joints whose position is carried over (scaled), not only their rotation. */
@@ -142,18 +141,6 @@ function chainChild(skeleton: Skeleton, keep: (i: number) => boolean): (number |
     });
     return best;
   });
-}
-
-/** `world`'s rotation and position as local values under `parentFrame` (the parent's world transform composed with
- * the nodes between). */
-function toLocal(parentFrame: Transform, rotation: Quat, position: Vec3): { rotation: Quat; translation: Vec3 } {
-  const inv = quatInverse(parentFrame.rotation);
-  const p = quatRotate(inv, sub(position, parentFrame.translation));
-  const s = parentFrame.scale;
-  return {
-    rotation: quatAbs(quatNormalize(quatMul(inv, rotation)) ?? rotation),
-    translation: [p[0] / s[0], p[1] / s[1], p[2] / s[2]],
-  };
 }
 
 /** `animation` (on `source`) as a clip on `target`, with a report of what matched and how faithful it is. */

@@ -1,6 +1,7 @@
-// The 3D view: the model, a dot on every joint to pick it by, and a rotate gizmo on the picked joint. The view only
-// shows and previews — a drag moves the bone on screen while it lasts, and its end hands the rotation to a command
-// (docs/DESIGN.md §2); what the bones show after that comes from the project, never from the drag.
+// The 3D view: the model, a dot on every joint to pick it by (pinned ones in their own colour), and a gizmo on the
+// picked joint — rotate, or move: a handle at the joint dragged to a point the limb reaches for. The view only shows
+// and previews — while a drag lasts it reports each change for the page to preview, and its end hands the result to
+// a command (docs/DESIGN.md §2, §6 step 2e); what the bones show after that comes from the project, never the drag.
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -10,6 +11,7 @@ import {
   GridHelper,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   PMREMGenerator,
   PerspectiveCamera,
   Quaternion,
@@ -21,7 +23,6 @@ import {
   Vector3,
   WebGPURenderer,
   type Bone,
-  type Object3D,
 } from "three/webgpu";
 
 /** A dot's radius as a share of the model's height. STARTING VALUE — big enough to click, small enough not to hide
@@ -31,15 +32,23 @@ const DOT_SHARE = 0.012;
 const CLICK_PX = 4;
 const DOT_COLOR = new Color(0x9aa3ad);
 const PICKED_COLOR = new Color(0xe0a03a);
+const PINNED_COLOR = new Color(0x4fa3e0);
 /** Blur of the studio light baked from three.js's RoomEnvironment — the value three.js's own glTF examples bake it
  * with. Even, neutral light from every side, so a body's form, twist and skin bending read from any angle. */
 const ENVIRONMENT_SIGMA = 0.04;
 
+export type GizmoMode = "rotate" | "move";
+
+type Rotation = [number, number, number, number];
+type Point = [number, number, number];
+
 export type ViewportEvents = {
   /** A joint was clicked (null: empty space). */
   onPick: (joint: string | null) => void;
-  /** A gizmo drag ended with `bone` at a new local rotation. */
-  onRotated: (joint: string, rotation: [number, number, number, number]) => void;
+  /** A rotate drag turned the joint to a new local rotation; `done` when the drag ended there. */
+  onRotate: (joint: string, rotation: Rotation, done: boolean) => void;
+  /** A move drag put the handle at a point in the model's space; `done` when the drag ended there. */
+  onReach: (joint: string, point: Point, done: boolean) => void;
 };
 
 export class Viewport {
@@ -51,6 +60,12 @@ export class Viewport {
   readonly #raycaster = new Raycaster();
   readonly #dotMaterial = new MeshBasicMaterial({ color: DOT_COLOR, depthTest: false });
   readonly #pickedMaterial = new MeshBasicMaterial({ color: PICKED_COLOR, depthTest: false });
+  readonly #pinnedMaterial = new MeshBasicMaterial({ color: PINNED_COLOR, depthTest: false });
+  /** What the move gizmo drags: a point at the picked joint, so the bone itself only moves as the pose says. */
+  readonly #handle = new Object3D();
+  #mode: GizmoMode = "rotate";
+  #pinned: ReadonlySet<string> = new Set();
+  #dragging = false;
   #model: Object3D | null = null;
   #helper: SkeletonHelper | null = null;
   #dots: Mesh[] = [];
@@ -70,24 +85,43 @@ export class Viewport {
     this.#orbit = new OrbitControls(this.#camera, this.#renderer.domElement);
     this.#orbit.target.set(0, 1, 0);
 
+    this.#scene.add(this.#handle);
     this.#gizmo = new TransformControls(this.#camera, this.#renderer.domElement);
     this.#gizmo.setMode("rotate");
     this.#gizmo.setSpace("local");
     this.#scene.add(this.#gizmo.getHelper());
-    const atStart = new Quaternion();
+    const rotationAtStart = new Quaternion();
+    const handleAtStart = new Vector3();
+    // The joint's own name, held since the pick: a bone's name is three.js's renamed copy (`forearm.L` → `forearmL`).
+    const report = (done: boolean): void => {
+      const joint = this.#picked;
+      const object = this.#gizmo.object;
+      if (joint === null || !object) return;
+      if (this.#mode === "rotate") {
+        const q = object.quaternion;
+        // A press on the gizmo that turned nothing is not an edit.
+        if (done && q.equals(rotationAtStart)) return;
+        events.onRotate(joint, [q.x, q.y, q.z, q.w], done);
+      } else {
+        if (done && object.position.equals(handleAtStart)) return;
+        const p = this.#model ? this.#model.worldToLocal(object.position.clone()) : object.position.clone();
+        events.onReach(joint, [p.x, p.y, p.z], done);
+      }
+    };
     this.#gizmo.addEventListener("dragging-changed", (event) => {
       this.#orbit.enabled = !event.value;
-      const bone = this.#gizmo.object;
-      if (!bone) return;
+      this.#dragging = event.value === true;
+      const object = this.#gizmo.object;
+      if (!object) return;
       if (event.value) {
-        atStart.copy(bone.quaternion);
+        rotationAtStart.copy(object.quaternion);
+        handleAtStart.copy(object.position);
         return;
       }
-      // A press on the gizmo that turned nothing is not an edit.
-      if (this.#picked === null || bone.quaternion.equals(atStart)) return;
-      const q = bone.quaternion;
-      // The joint's own name, held since the pick: a bone's name is three.js's renamed copy (`forearm.L` → `forearmL`).
-      events.onRotated(this.#picked, [q.x, q.y, q.z, q.w]);
+      report(true);
+    });
+    this.#gizmo.addEventListener("objectChange", () => {
+      if (this.#dragging) report(false);
     });
 
     let down: Vector2 | null = null;
@@ -175,14 +209,50 @@ export class Viewport {
     this.#picked = null;
   }
 
-  /** Marks `joint` as picked and puts the rotate gizmo on its bone (null: none). */
+  /** Marks `joint` as picked and puts the gizmo on it (null: none). */
   pick(joint: string | null): void {
     this.#picked = joint;
-    const dot = this.#dots.find((d) => d.name === joint);
-    for (const d of this.#dots) d.material = d === dot ? this.#pickedMaterial : this.#dotMaterial;
-    const bone = joint === null ? undefined : this.#bones.get(joint);
-    if (bone) this.#gizmo.attach(bone);
-    else this.#gizmo.detach();
+    this.#colourDots();
+    this.#attach();
+  }
+
+  /** Rotate turns the picked bone; move drags a handle at it, for the limb to reach. */
+  setMode(mode: GizmoMode): void {
+    if (this.#dragging) return;
+    this.#mode = mode;
+    this.#gizmo.setMode(mode === "rotate" ? "rotate" : "translate");
+    this.#gizmo.setSpace(mode === "rotate" ? "local" : "world");
+    this.#attach();
+  }
+
+  get mode(): GizmoMode {
+    return this.#mode;
+  }
+
+  /** Shows these joints' dots in the pinned colour. */
+  setPinned(joints: ReadonlySet<string>): void {
+    this.#pinned = joints;
+    this.#colourDots();
+  }
+
+  #colourDots(): void {
+    for (const d of this.#dots)
+      d.material =
+        d.name === this.#picked
+          ? this.#pickedMaterial
+          : this.#pinned.has(d.name)
+            ? this.#pinnedMaterial
+            : this.#dotMaterial;
+  }
+
+  #attach(): void {
+    const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
+    if (!bone) this.#gizmo.detach();
+    else if (this.#mode === "rotate") this.#gizmo.attach(bone);
+    else {
+      bone.getWorldPosition(this.#handle.position);
+      this.#gizmo.attach(this.#handle);
+    }
   }
 
   /** Adds a callback run before each drawn frame with the seconds since the last one (what moves by itself: playback,
@@ -197,6 +267,9 @@ export class Viewport {
 
   #placeDots(): void {
     for (const dot of this.#dots) this.#bones.get(dot.name)?.getWorldPosition(dot.position);
+    // The handle sits on its joint wherever the pose puts it, except while it is being dragged.
+    const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
+    if (bone && this.#mode === "move" && !this.#dragging) bone.getWorldPosition(this.#handle.position);
   }
 
   #pickAt(event: PointerEvent): string | null {

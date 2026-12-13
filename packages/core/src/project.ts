@@ -18,6 +18,7 @@ import {
   type Tracks,
 } from "./clip.ts";
 import { findMirror, mirrorPose } from "./mirror.ts";
+import { editPose, type PoseEdit } from "./reach.ts";
 import { angleBetween, quatNormalize, type Quat, type Vec3 } from "./rotation.ts";
 import { skeletonProblems, type Joint, type Skeleton, type Transform } from "./skeleton.ts";
 
@@ -335,6 +336,18 @@ function currentSkeleton(doc: Json): Skeleton {
   return project.skeleton;
 }
 
+/** The project's pose after `edit`, with the pins and mirror `args` ask for. */
+function editedPose(doc: Json, edit: PoseEdit, args: { readonly [key: string]: unknown }, command: string) {
+  const pinned = args["pinned"] ?? [];
+  const mirror = args["mirror"] ?? false;
+  if (!Array.isArray(pinned) || !pinned.every((p) => typeof p === "string"))
+    throw new Error(`${command}'s pinned is not a list of joint names`);
+  if (typeof mirror !== "boolean") throw new Error(`${command}'s mirror is not true or false`);
+  const project = readProject(doc);
+  const pose = editPose(currentSkeleton(doc), project.pose, edit, { pinned, mirror });
+  return [{ path: ["pose"], value: pose }];
+}
+
 function currentCharacter(doc: Json): Character {
   const character = readProject(doc).character;
   if (!character) throw new Error("no character is open");
@@ -420,15 +433,26 @@ export const projectCommands: readonly CommandSpec[] = [
   },
   {
     name: "pose.rotate",
-    summary: "Set one joint's local rotation (x, y, z, w) in the pose.",
+    summary:
+      "Set one joint's local rotation (x, y, z, w) in the pose; pinned joints stay where they are, and mirror: true gives the partner the same change reflected.",
     run: (doc, args) => {
       if (!isRecord(args) || typeof args["joint"] !== "string")
-        throw new Error("pose.rotate needs { joint, rotation }");
-      const joint = args["joint"];
-      if (!currentSkeleton(doc).joints.some((j) => j.name === joint)) throw new Error(`no joint "${joint}"`);
+        throw new Error("pose.rotate needs { joint, rotation, pinned?, mirror? }");
       const rotation = isNumbers(args["rotation"], 4) ? quatNormalize(args["rotation"]) : null;
       if (!rotation) throw new Error("pose.rotate's rotation is not four numbers with a length");
-      return [{ path: ["pose", "rotations", joint], value: rotation }];
+      return editedPose(doc, { joint: args["joint"], rotation }, args, "pose.rotate");
+    },
+  },
+  {
+    name: "pose.reach",
+    summary:
+      "Bring a joint to a point (x, y, z, metres in the model's space): the two joints above it bend, as little as they can, and it keeps the way it faces; a joint with fewer than two above it (the hips) moves itself. Pinned joints stay where they are; mirror: true gives the other side the same change reflected.",
+    run: (doc, args) => {
+      if (!isRecord(args) || typeof args["joint"] !== "string")
+        throw new Error("pose.reach needs { joint, to, pinned?, mirror? }");
+      const to = readTranslation(args["to"]);
+      if (!to) throw new Error("pose.reach's to is not three numbers");
+      return editedPose(doc, { joint: args["joint"], to }, args, "pose.reach");
     },
   },
   {

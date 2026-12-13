@@ -5,11 +5,13 @@ import { Commands, History, jsonEqual } from "@anim/commands";
 import {
   angleBetween,
   catalogueOf,
+  editPose,
   newProject,
   projectCommands,
   readGlb,
   readProject,
   skeletonFromGltf,
+  type PoseEdit,
   type Project,
   type Skeleton,
 } from "@anim/core";
@@ -29,7 +31,7 @@ import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { CharacterView } from "./character-view.ts";
 import { h } from "./dom.ts";
 import { Timeline, previewPose } from "./timeline.ts";
-import { Viewport } from "./viewport.ts";
+import { Viewport, type GizmoMode } from "./viewport.ts";
 
 let history = new History(newProject());
 let commands = new Commands(history, projectCommands);
@@ -56,6 +58,25 @@ const projectList = h("select", { "aria-label": "Open a saved project" });
 const undoButton = h("button", { type: "button", click: () => step("undo") }, "Undo");
 const redoButton = h("button", { type: "button", click: () => step("redo") }, "Redo");
 const resetJointButton = h("button", { type: "button", click: () => resetJoint() }, "Reset joint");
+const pinButton = h("button", { type: "button", click: () => togglePin() }, "Pin");
+const rotateButton = h(
+  "button",
+  { type: "button", "aria-keyshortcuts": "R", title: "Turn the picked joint (R)", click: () => setMode("rotate") },
+  "Rotate",
+);
+const moveButton = h(
+  "button",
+  {
+    type: "button",
+    "aria-keyshortcuts": "G",
+    title: "Drag the picked joint; the two joints above it bend to follow, the hips move themselves (G)",
+    click: () => setMode("move"),
+  },
+  "Move",
+);
+const mirrorEdits = h("input", { type: "checkbox", "aria-label": "Mirror edits onto the other side" });
+/** Joints held in place through every edit, for this session (not saved): the planted feet a hips drag keeps. */
+const pinned = new Set<string>();
 const jointList = h("ul", { class: "joints", "aria-label": "Joints" });
 const jointInfo = h("p", { class: "info" });
 const unsaved = h("span", { class: "unsaved" });
@@ -68,7 +89,9 @@ let characterControlsKey = "";
 const viewHost = h("main", { class: "view" });
 const viewport = new Viewport(viewHost, {
   onPick: (joint) => pick(joint),
-  onRotated: (joint, rotation) => run("pose.rotate", { joint, rotation }),
+  onRotate: (joint, rotation, done) =>
+    done ? run("pose.rotate", { joint, rotation, ...editOptions() }) : preview({ joint, rotation }),
+  onReach: (joint, to, done) => (done ? run("pose.reach", { joint, to, ...editOptions() }) : preview({ joint, to })),
 });
 /** The bones drawn (a model's or a character's) and the clip, as of the last draw — what playback moves. */
 let drawnBones: BoundSkeleton | null = null;
@@ -123,6 +146,13 @@ document.body.append(
         redoButton,
         h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose"),
       ),
+      h("div", { class: "row", role: "group", "aria-label": "Gizmo" }, rotateButton, moveButton),
+      h(
+        "label",
+        { class: "row", title: "Every rotate or move also gives the other side the same change, mirrored" },
+        mirrorEdits,
+        h("span", {}, "Mirror edits"),
+      ),
       h(
         "div",
         { class: "row", role: "group", "aria-label": "Mirror the pose" },
@@ -148,7 +178,14 @@ document.body.append(
       ),
     ),
     timeline.element,
-    h("section", { class: "grow" }, h("h2", {}, "Joints"), jointList, jointInfo, resetJointButton),
+    h(
+      "section",
+      { class: "grow" },
+      h("h2", {}, "Joints"),
+      jointList,
+      jointInfo,
+      h("div", { class: "row" }, resetJointButton, pinButton),
+    ),
     status,
   ),
   viewHost,
@@ -174,7 +211,39 @@ function begin(doc: Project, name: string | null): void {
   savedDoc = history.doc;
   savedName = name;
   projectName.value = name ?? "";
+  pinned.clear();
   viewport.pick(null);
+}
+
+/** The pins and mirror every pose edit from the view carries. */
+function editOptions(): { pinned: string[]; mirror: boolean } {
+  return { pinned: [...pinned], mirror: mirrorEdits.checked };
+}
+
+/** Shows `edit` while a drag lasts — the same core function its command runs — without changing the project. */
+function preview(edit: PoseEdit): void {
+  timeline.stop(false);
+  const current = project();
+  if (!current.skeleton || !drawnBones) return;
+  try {
+    const pose = editPose(current.skeleton, current.pose, edit, editOptions());
+    applyPose(drawnBones, { ...current, pose });
+  } catch (error) {
+    fail(error); // said once more by the command when the drag ends
+  }
+}
+
+function setMode(mode: GizmoMode): void {
+  viewport.setMode(mode);
+  draw();
+}
+
+function togglePin(): void {
+  const joint = viewport.picked;
+  if (joint === null) return;
+  if (pinned.has(joint)) pinned.delete(joint);
+  else pinned.add(joint);
+  draw();
 }
 
 /** Runs a command; a refusal changes nothing and is said in the panel. */
@@ -222,6 +291,13 @@ function draw(): void {
   const joints = current.skeleton?.joints ?? [];
   const picked = joints.some((j) => j.name === viewport.picked) ? viewport.picked : null;
   if (picked !== viewport.picked) viewport.pick(null);
+  for (const p of pinned) if (!joints.some((j) => j.name === p)) pinned.delete(p);
+  viewport.setPinned(pinned);
+  rotateButton.setAttribute("aria-pressed", String(viewport.mode === "rotate"));
+  moveButton.setAttribute("aria-pressed", String(viewport.mode === "move"));
+  pinButton.disabled = picked === null;
+  pinButton.textContent = picked !== null && pinned.has(picked) ? "Unpin" : "Pin";
+  pinButton.setAttribute("aria-pressed", String(picked !== null && pinned.has(picked)));
   jointList.replaceChildren(
     ...joints.map((joint) => {
       const depth = depthOf(current, joint.parent);
@@ -240,6 +316,7 @@ function draw(): void {
           },
           joint.name,
           posed ? " •" : "",
+          pinned.has(joint.name) ? " (pinned)" : "",
         ),
       );
     }),
@@ -491,6 +568,9 @@ window.addEventListener("keydown", (event) => {
   } else if (event.key === "ArrowLeft" && !mod) timeline.stepFrame(-1);
   else if (event.key === "ArrowRight" && !mod) timeline.stepFrame(1);
   else if (key === "i" && !mod) run("key.pose", {});
+  // Blender's R and G: rotate, and grab (move).
+  else if (key === "r" && !mod) setMode("rotate");
+  else if (key === "g" && !mod) setMode("move");
 });
 
 // Closing or reloading the tab with unsaved work: the browser asks first (HTML spec, "beforeunload").

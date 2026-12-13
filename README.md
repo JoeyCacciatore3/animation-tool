@@ -2,7 +2,9 @@
 
 Our own tool for rigging and animating characters and creatures, for any game we make. **Status: research done,
 design in draft (`docs/DESIGN.md`); build step 1 done (2026-12-12) — open a rigged .glb, pick joints, turn them,
-undo and redo, save and open projects; step 2 under way (2a: the skeleton is read from the file itself).** Run it: `pnpm install`, then `pnpm dev` → http://127.0.0.1:5180; your files
+undo and redo, save and open projects; step 2 built (2026-12-13) — clips with keys and layers on a timeline, GLB
+export, mirror, and posing by dragging a hand, foot or the hips with pinned feet; chains longer than two joints
+next.** Run it: `pnpm install`, then `pnpm dev` → http://127.0.0.1:5180; your files
 go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
 
 | File                            | Holds                                                                                                                                                     |

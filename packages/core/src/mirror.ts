@@ -5,9 +5,18 @@
 // as it would be with everything above it at rest — is reflected and given to its partner the same way, so it works
 // whatever way each bone's local axes point, and a side copied onto the other mirrors about the body, not the world,
 // when the hips are turned. A joint that travels has its move from rest reflected the same way. Joints on the middle
-// reflect onto themselves.
-import { quatInverse, quatMul, quatNormalize, quatRotate, type Quat, type Vec3 } from "./rotation.ts";
-import { compose, forwardKinematics, IDENTITY, type Pose, type Skeleton, type Transform } from "./skeleton.ts";
+// reflect onto themselves. An edit made with mirroring on (step 2e) carries its change, reflected, to the other side,
+// added to what that side already does.
+import { angleBetween, quatInverse, quatMul, quatNormalize, quatRotate, type Quat, type Vec3 } from "./rotation.ts";
+import {
+  compose,
+  forwardKinematics,
+  IDENTITY,
+  type Joint,
+  type Pose,
+  type Skeleton,
+  type Transform,
+} from "./skeleton.ts";
 
 /** How far a named pair's rest positions may be from mirroring each other, in metres: float rounding (measured
  * 2026-12-13: our five bodies exact, Quaternius's rig 3.7·10⁻⁷ m), far below any real asymmetry. A pair past it is
@@ -107,32 +116,49 @@ function reflectMove(v: Vec3, axis: 0 | 1 | 2): Vec3 {
   return [axis === 0 ? -v[0] : v[0], axis === 1 ? -v[1] : v[1], axis === 2 ? -v[2] : v[2]];
 }
 
+/** A joint's own change from its rest, seen in the model's axes through its parent frame at rest (`frame`). */
+function ownTurn(joint: Joint, frame: Transform, pose: Pose): Quat {
+  const local = pose.rotations[joint.name] ?? joint.restRotation;
+  const p = frame.rotation;
+  return quatMul(quatMul(p, quatMul(local, quatInverse(joint.restRotation))), quatInverse(p));
+}
+
+/** The local rotation whose own change is `turn` — what `ownTurn` undoes. */
+function fromOwnTurn(joint: Joint, frame: Transform, turn: Quat): Quat {
+  const p = frame.rotation;
+  return quatNormalize(quatMul(quatMul(quatMul(quatInverse(p), turn), p), joint.restRotation)) ?? joint.restRotation;
+}
+
+/** A travelling joint's move from its rest, in the model's axes through its parent frame at rest; null when the
+ * pose doesn't move it. */
+function ownMove(joint: Joint, frame: Transform, pose: Pose): Vec3 | null {
+  const t = pose.translations?.[joint.name];
+  if (!t) return null;
+  const s = frame.scale;
+  const r = joint.restTranslation;
+  return quatRotate(frame.rotation, [(t[0] - r[0]) * s[0], (t[1] - r[1]) * s[1], (t[2] - r[2]) * s[2]]);
+}
+
+/** The local position whose move from rest is `move` — what `ownMove` undoes. */
+function fromOwnMove(joint: Joint, frame: Transform, move: Vec3): Vec3 {
+  const m = quatRotate(quatInverse(frame.rotation), move);
+  const r = joint.restTranslation;
+  const s = frame.scale;
+  return [r[0] + m[0] / s[0], r[1] + m[1] / s[1], r[2] + m[2] / s[2]];
+}
+
+/** Each joint's parent frame at rest: its own change is seen in the model's axes through it. */
+function restFrames(skeleton: Skeleton): Transform[] {
+  const rest = forwardKinematics(skeleton, { rotations: {} });
+  return skeleton.joints.map((j) => compose(rest[j.parent] ?? IDENTITY, j.between));
+}
+
 /** `pose` mirrored: `flip` swaps the sides (the middle reflected onto itself); `left-to-right` puts the left side's
  * pose, reflected, on the right, leaving the left and the middle as they are (and the reverse). Every joint whose
  * result is not its rest is in the pose returned. */
 export function mirrorPose(skeleton: Skeleton, mirror: Mirror, pose: Pose, mode: MirrorMode): Required<Pose> {
-  const rest = forwardKinematics(skeleton, { rotations: {} });
+  const frames = restFrames(skeleton);
   const index = new Map(skeleton.joints.map((j, i) => [j.name, i]));
-  // Each joint's parent frame at rest: its own change is seen in the model's axes through it.
-  const frame = (i: number): Transform => {
-    const j = skeleton.joints[i];
-    return j ? compose(rest[j.parent] ?? IDENTITY, j.between) : IDENTITY;
-  };
-  const turnOf = (i: number): Quat => {
-    const j = skeleton.joints[i];
-    if (!j) return [0, 0, 0, 1];
-    const p = frame(i).rotation;
-    const local = pose.rotations[j.name] ?? j.restRotation;
-    return quatMul(quatMul(p, quatMul(local, quatInverse(j.restRotation))), quatInverse(p));
-  };
-  const moveOf = (i: number): Vec3 | null => {
-    const j = skeleton.joints[i];
-    const t = j ? pose.translations?.[j.name] : undefined;
-    if (!j || !t) return null;
-    const s = frame(i).scale;
-    const r = j.restTranslation;
-    return quatRotate(frame(i).rotation, [(t[0] - r[0]) * s[0], (t[1] - r[1]) * s[1], (t[2] - r[2]) * s[2]]);
-  };
   const rotations: { [joint: string]: Quat } = {};
   const translations: { [joint: string]: Vec3 } = {};
   for (const [i, j] of skeleton.joints.entries()) {
@@ -147,16 +173,55 @@ export function mirrorPose(skeleton: Skeleton, mirror: Mirror, pose: Pose, mode:
       continue;
     }
     const s = partner === undefined ? i : (index.get(partner) ?? i);
-    const p = frame(i);
-    const turn = quatMul(quatMul(quatInverse(p.rotation), reflectTurn(turnOf(s), mirror.axis)), p.rotation);
-    const rotation = quatNormalize(quatMul(turn, j.restRotation)) ?? j.restRotation;
+    const source = skeleton.joints[s] ?? j;
+    const frame = frames[i] ?? IDENTITY;
+    const sourceFrame = frames[s] ?? IDENTITY;
+    const rotation = fromOwnTurn(j, frame, reflectTurn(ownTurn(source, sourceFrame, pose), mirror.axis));
     const d = rotation.reduce((sum, v, k) => sum + v * (j.restRotation[k] ?? 0), 0);
     if (j.name in pose.rotations || 1 - Math.abs(d) > 1e-15) rotations[j.name] = rotation;
-    const move = moveOf(s);
-    if (move) {
-      const m = quatRotate(quatInverse(p.rotation), reflectMove(move, mirror.axis));
-      const r = j.restTranslation;
-      translations[j.name] = [r[0] + m[0] / p.scale[0], r[1] + m[1] / p.scale[1], r[2] + m[2] / p.scale[2]];
+    const move = ownMove(source, sourceFrame, pose);
+    if (move) translations[j.name] = fromOwnMove(j, frame, reflectMove(move, mirror.axis));
+  }
+  return { rotations, translations };
+}
+
+/** A joint the edit from `before` to `after` turned or moved. */
+function edited(joint: Joint, before: Pose, after: Pose): boolean {
+  const r0 = before.rotations[joint.name] ?? joint.restRotation;
+  const r1 = after.rotations[joint.name] ?? joint.restRotation;
+  const t0 = before.translations?.[joint.name] ?? joint.restTranslation;
+  const t1 = after.translations?.[joint.name] ?? joint.restTranslation;
+  return angleBetween(r0, r1) > 0 || t0.some((v, k) => v !== t1[k]);
+}
+
+/** `after` with the edit that made it from `before` carried onto the other side: each paired joint the edit turned or
+ * moved gives its partner the same change, reflected — added to the partner's own pose, so on a symmetric pose the
+ * result is symmetric and on an asymmetric one (a walk's frame) the partner keeps its own difference. A partner the
+ * edit changed too keeps its own change; joints on the middle stay as edited. */
+export function mirrorEdit(skeleton: Skeleton, mirror: Mirror, before: Pose, after: Required<Pose>): Required<Pose> {
+  const frames = restFrames(skeleton);
+  const index = new Map(skeleton.joints.map((j, i) => [j.name, i]));
+  const changed = new Set(skeleton.joints.filter((j) => edited(j, before, after)).map((j) => j.name));
+  const rotations: { [joint: string]: Quat } = { ...after.rotations };
+  const translations: { [joint: string]: Vec3 } = { ...after.translations };
+  for (const name of changed) {
+    const p = mirror.partner.get(name);
+    const i = index.get(name);
+    const k = p === undefined ? undefined : index.get(p);
+    if (p === undefined || changed.has(p) || i === undefined || k === undefined) continue;
+    const [joint, other] = [skeleton.joints[i], skeleton.joints[k]];
+    const [frame, otherFrame] = [frames[i] ?? IDENTITY, frames[k] ?? IDENTITY];
+    if (!joint || !other) continue;
+    const change = quatMul(ownTurn(joint, frame, after), quatInverse(ownTurn(joint, frame, before)));
+    const turn = quatMul(reflectTurn(change, mirror.axis), ownTurn(other, otherFrame, after));
+    rotations[p] = fromOwnTurn(other, otherFrame, turn);
+    const [m0, m1] = [ownMove(joint, frame, before), ownMove(joint, frame, after)];
+    if (m0 || m1) {
+      const zero: Vec3 = [0, 0, 0];
+      const [a, b] = [m0 ?? zero, m1 ?? zero];
+      const d = reflectMove([b[0] - a[0], b[1] - a[1], b[2] - a[2]], mirror.axis);
+      const own = ownMove(other, otherFrame, after) ?? zero;
+      translations[p] = fromOwnMove(other, otherFrame, [own[0] + d[0], own[1] + d[1], own[2] + d[2]]);
     }
   }
   return { rotations, translations };

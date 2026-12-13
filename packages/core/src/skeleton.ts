@@ -3,7 +3,7 @@
 // of a joint that travels (the hips); scales stay at rest. Forward kinematics
 // turns local transforms into model-space ones, the walk every IK solve, contact check and drawing starts from
 // (skill animation-systems §2; the glTF skin tutorial: joint matrix = global transform × inverse bind).
-import { quatMul, quatNormalize, quatRotate, type Quat, type Vec3 } from "./rotation.ts";
+import { quatAbs, quatInverse, quatMul, quatNormalize, quatRotate, type Quat, type Vec3 } from "./rotation.ts";
 
 export type Transform = { readonly translation: Vec3; readonly rotation: Quat; readonly scale: Vec3 };
 
@@ -49,6 +49,23 @@ export function compose(parent: Transform, child: Transform): Transform {
     ],
     rotation: quatNormalize(quatMul(parent.rotation, child.rotation)) ?? child.rotation,
     scale: [parent.scale[0] * child.scale[0], parent.scale[1] * child.scale[1], parent.scale[2] * child.scale[2]],
+  };
+}
+
+/** A model-space `rotation` and `position` as local values under `parentFrame` (the parent's model-space transform
+ * composed with the nodes between) — what `compose` undoes. */
+export function toLocal(parentFrame: Transform, rotation: Quat, position: Vec3): { rotation: Quat; translation: Vec3 } {
+  const inv = quatInverse(parentFrame.rotation);
+  const d: Vec3 = [
+    position[0] - parentFrame.translation[0],
+    position[1] - parentFrame.translation[1],
+    position[2] - parentFrame.translation[2],
+  ];
+  const p = quatRotate(inv, d);
+  const s = parentFrame.scale;
+  return {
+    rotation: quatAbs(quatNormalize(quatMul(inv, rotation)) ?? rotation),
+    translation: [p[0] / s[0], p[1] / s[1], p[2] / s[2]],
   };
 }
 

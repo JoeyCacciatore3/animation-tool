@@ -143,11 +143,25 @@ are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE
      axes with its parents at rest) is what is reflected. Checked: flip twice exact (10⁻¹⁵ m); a rig whose right arm
      has other local axes mirrors exactly; refused, the naive copy-by-name fails the tests. Quaternius's walk and jog
      aren't left/right symmetric (flip of frame f against f + half: 7.6 cm and 22.9 cm on their own rig), so mirroring
-     a borrowed half-cycle is an edit, not a no-op. The mirror switch for live edits comes with 2e.
-   - **2e** drag to pose — a chain of adjustable length follows the dragged joint: two-joint chains by Holden's
-     analytic solve (bend axis from the knee's own direction), longer ones by FABRIK with rotations rebuilt as the
-     smallest turn from the pose; dragging the hips keeps pinned feet in place. Stiffness, limits and preferred bend
-     wait for the human base family's data.
+     a borrowed half-cycle is an edit, not a no-op. The mirror switch for live edits came with 2e.
+   - **2e** drag to pose. **Built 2026-12-13** (`core/src/reach.ts`, command `pose.reach`; `pose.rotate` takes the
+     same `pinned` and `mirror`): a dragged joint's two joints above it bend by Holden's two-bone solve as the least
+     change to the pose, the joint keeping the way it faces; a joint with fewer than two above it (the hips) moves
+     itself. The hinge is the plane the chain bends in at rest, turned as the middle joint has turned — measured: our
+     five bodies' knees are bent 6–8° and elbows 39–47° at rest, so no pole target or per-body data is needed; a
+     chain straight at rest is refused until the family's preferred bend exists. Past full stretch it eases over 5 mm
+     (Holden). **Pins** (session only, not saved): each pinned joint goes back where it was, position and facing, by
+     its own two joints — reached exactly where the limb already reached (the rest arm is within 4 mm of full stretch,
+     so easing it would leave a pin 0.1 mm off), eased only beyond. **Mirror edits** carry the edit's change, reflected,
+     to the partner joints and add it to what they already do (on a symmetric pose the result is symmetric; on a
+     walk's frame the other arm keeps its swing); joints the edit changed on both sides keep their own. One function
+     (`editPose`: edit → mirror → pins) serves the live preview and the command, so they can't differ. View: Rotate /
+     Move (R / G, as Blender), a move handle at the joint, the limb following live, one undo step per drag; a Pin
+     button and pinned dots in blue; "Mirror edits" under Edit. Checked on all five bodies (idle and walk frames):
+     hand on its point within 3·10⁻¹⁶ m; hips 10 cm down with feet pinned, feet within 10⁻¹⁵ m and 10⁻¹³°; 0.2 ms
+     an edit. Tests fail when the hinge isn't turned, the facing isn't kept, the mirror isn't reflected or copies the
+     whole pose, or pins are eased. **Next piece:** chains longer than two (spine, neck, tail) by FABRIK, rotations
+     rebuilt as the smallest turn from the pose. Stiffness and limits wait for the human base family's data.
 3. The agent's bridge to the same commands.
 4. The slider family, pose library, curves, motion paths, retime.
 5. Layers and scenario variants; checks on the timeline.

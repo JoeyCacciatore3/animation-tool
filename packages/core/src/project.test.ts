@@ -2,7 +2,7 @@ import { Commands, History } from "@anim/commands";
 import { describe, expect, it } from "vitest";
 import { newProject, projectCommands, readProject } from "./project.ts";
 import { angleBetween, quatExp, quatMul, type Quat, type Vec3 } from "./rotation.ts";
-import { IDENTITY, type Skeleton } from "./skeleton.ts";
+import { forwardKinematics, IDENTITY, type Skeleton } from "./skeleton.ts";
 
 const rest = { between: IDENTITY, restRotation: [0, 0, 0, 1], restScale: [1, 1, 1] } as const;
 const skeleton: Skeleton = {
@@ -382,6 +382,7 @@ describe("project commands", () => {
       "piece.remove",
       "shape.set",
       "pose.rotate",
+      "pose.reach",
       "pose.reset-joint",
       "pose.reset",
       "pose.move",
@@ -397,5 +398,48 @@ describe("project commands", () => {
       "layer.remove",
     ]);
     expect(commands.list().every((c) => c.summary.length > 0)).toBe(true);
+  });
+});
+
+describe("posing by reach", () => {
+  // An arm hanging from the hips, bent at the elbow at rest.
+  const arm: Skeleton = {
+    joints: [
+      { name: "hips", node: 1, parent: -1, restTranslation: [0, 1, 0], ...rest },
+      { name: "upper", node: 2, parent: 0, restTranslation: [0.2, 0.4, 0], ...rest },
+      { name: "lower", node: 3, parent: 1, restTranslation: [0.28, 0, 0], ...rest },
+      { name: "hand", node: 4, parent: 2, restTranslation: [0.2, 0, 0.1], ...rest },
+    ],
+  };
+  function posing(): { history: History; commands: Commands } {
+    const s = session();
+    s.commands.run("model.open", { model: "arm.glb", skeleton: arm });
+    return s;
+  }
+
+  it("brings the hand to the point in one undo step", () => {
+    const { history, commands } = posing();
+    const before = history.doc;
+    commands.run("pose.reach", { joint: "hand", to: [0.55, 1.2, 0.15] });
+    const hand = forwardKinematics(arm, readProject(history.doc).pose)[3]?.translation ?? [0, 0, 0];
+    expect(Math.hypot(hand[0] - 0.55, hand[1] - 1.2, hand[2] - 0.15)).toBeLessThan(1e-9);
+    history.undo();
+    expect(history.doc).toEqual(before);
+  });
+
+  it("refuses, changing nothing: a point that isn't one, an unknown pin, a mirror on a body with no sides", () => {
+    const { history, commands } = posing();
+    const before = history.doc;
+    expect(() => commands.run("pose.reach", { joint: "hand", to: [1, 2] })).toThrow(/not three numbers/);
+    expect(() => commands.run("pose.reach", { joint: "hand", to: [0.5, 1.2, 0], pinned: ["foot"] })).toThrow(
+      /no joint "foot"/,
+    );
+    expect(() => commands.run("pose.reach", { joint: "hand", to: [0.5, 1.2, 0], pinned: "hips" })).toThrow(
+      /pinned is not a list/,
+    );
+    expect(() => commands.run("pose.rotate", { joint: "upper", rotation: [0, 0, 0.3, 1], mirror: true })).toThrow(
+      /no left and right joints/,
+    );
+    expect(history.doc).toBe(before);
   });
 });

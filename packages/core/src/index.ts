@@ -16,6 +16,8 @@ export type { ChainRoot, SpringJoint, SpringParams, WorldCollider } from "./spri
 export type { Quat, Vec3 } from "./rotation.ts";
 export { IDENTITY, forwardKinematics, skeletonProblems } from "./skeleton.ts";
 export { animationsFromGltf, readGlb, skeletonFromGltf } from "./gltf.ts";
+export { REACH_SOFTENING, editPose, holdPins, reachPose } from "./reach.ts";
+export type { EditOptions, PoseEdit } from "./reach.ts";
 export type { GltfAnimation, GltfChannel } from "./gltf.ts";
 export { retargetClip } from "./retarget.ts";
 export type { RetargetReport } from "./retarget.ts";
