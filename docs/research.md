@@ -220,6 +220,28 @@ web `the-enclosure:docs/research/map-building.md` §5; physics libraries `the-en
   expressions as the body's video drafts motion. Not checked: faces by bones instead of shapes, and their cost on a
   phone.
 
+## 3j. Making a character's body from pictures, free and on this machine (read 2026-12-12, for `characters/nate.md`)
+This machine: RTX 5070 Ti 16 GB (driver 595, CUDA 13.2), 30 GB RAM, Blender 5.3.1; system `nvcc` is 12.0, older than
+the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer toolkit goes in the tool's own environment.
+- **Pictures — HiDream-O1-Image-Dev** ✓ (its repository's `LICENSE`, plain MIT, © 2026 HiDream.ai; Hugging Face
+  metadata `license:mit`; built on Qwen3-VL, Apache-2.0): text-to-image, instruction editing and up to 10 reference
+  images in one 8B model, up to 2048². Runs on 16 GB (2nd: vram16.ullu-egg.com, fp8, 2048² in ~16 s, ~10.3 GB). Its
+  optional prompt agent is Gemma 4 31B under Google's own terms — not needed. **Alternate for turning the approved
+  front into other views: Qwen-Image-Edit-2511** ✓ (Hugging Face metadata `license:apache-2.0`; 2nd: ~15.4 GB on 16 GB).
+  Training data: neither discloses it — an unknown, recorded rather than guessed.
+- **3D from a picture — TRELLIS.2-4B** ✓ (its `LICENSE` MIT; its `pipeline.json` names the parts): image encoder
+  **DINOv3** ✓ (Meta's DINOv3 License, read: royalty-free use, reproduction, modification and distribution, no
+  commercial limit; terms on trade controls and military use, an indemnity, and Meta may amend it); background remover
+  **RMBG-2.0** (BRIA: non-commercial unless agreed — **out** under our rule; skipped by giving TRELLIS.2 a picture
+  already cut out). Trained on Objaverse-XL, whose objects keep their own licences. Microsoft states **24 GB minimum**.
+  On a 16 GB RTX 5070 Ti (2nd, measured by others): the official code at 1024 peaked ~12.7 GB with low-VRAM
+  offloading (Digital Garden, 2026-11-02); **Espalier-2** (MIT per that report — read before use) tiles the last
+  decoder stages and finishes 1536 at ~12 GB in ~4.5 min, bit-identical (over-yonder.tech, TRELLIS.2 issue #188).
+  ComfyUI's int8 route turned an anime character's colours near-black in every run while the shape stayed good
+  (vram16) — use full precision; Nate's colours are repainted by zone anyway.
+- **Rejected:** Hunyuan3D 2.x (its licence's Territory excludes the EU, UK and South Korea, output included —
+  `model-from-reference` §2a); FLUX.1 [dev] (non-commercial).
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
