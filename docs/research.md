@@ -378,6 +378,25 @@ automatic remesher can't give a family template its face rings or shared topolog
   `game_engine` 53 bones in Unreal mannequin names, **no face bones**; `mixamo_unity` 64 (jaw and eyes); Rigify
   `human` 185 (81 face). The asset pack's expressions are not in the repository (`data/expressions/` is empty) — not
   read.
+- **Its shape targets** (CC0, in the repository's `data/targets/`, counted): body "macro" targets over sex, age (baby,
+  child, young, old), muscle, weight, height and proportions (349 files), regional ones (torso, arms, legs, head, nose,
+  ears, mouth …), and **expression units as morphs** per face type — eye closure, slit and opened-up per side; mouth
+  open, pursing, corner puller, retraction …; brows; nose (34 per face type, three face types). One topology, so UVs, weights and
+  carried pieces stay valid across every body made from it.
+- **Compared** (read 2026-12-13): **Quaternius Universal Base Characters** (its page: CC0, 6 bodies in three
+  proportion sets — superhero, regular, teen — "average 13k triangle count", 20 hairstyles, `.blend` sources paid).
+  Its Modular Outfits pack (CC0 per its `License_Standard.txt`, a copy in `mesh2motion-library`) measured: garments
+  as pieces that replace body regions (body, arms, legs, feet; e.g. Male Peasant 12,894 triangles over four pieces), no
+  morph targets, a **65-joint skeleton that is MakeHuman's `game_engine` rig joint for joint** (the Unreal mannequin
+  layout) plus 12 fingertip and toe-tip end joints — no jaw, eye or twist joints. Its base heads are not on this
+  machine: whether they carry face shapes is not checked. A second source (Cinevva's blog, 2026-05-10) reports every
+  mesh of the four packs on that one skeleton, hair skinned to it too. **Blender's Human Base Meshes** (blender.org
+  demo files: CC0, v1.4.1) are sculpting bases — quads, closed volumes, UVs, a "generic base topology for flexible
+  deformation" — no rig or carried pieces named; not downloaded.
+- **VRM 1.0 humanoid** (its spec, `humanoid.md`): required hips, spine, head, upper/lower legs, feet, upper/lower
+  arms, hands; **optional jaw, leftEye, rightEye**, chest, upperChest, neck, shoulders, toes, fingers; "non-humanoid
+  bone nodes between humanoid bones" are allowed — so one skeleton can follow the Unreal layout, add VRM's jaw and
+  eyes, and carry twist joints between.
 - **Open** ⚠: the triangle budget (the body alone is ~26.8k triangles; no budget measured yet); hm08's realistic
   proportions against Nate's stylised ones (wrap onto his shape, the image-to-3D mesh as the fit target); the face
   method (bones, morphs or both) for glTF and three.js; where a swappable piece's own bones live (hair springs).
