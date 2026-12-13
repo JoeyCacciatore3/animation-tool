@@ -19,6 +19,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 
 def fail(message: str) -> None:
@@ -51,54 +52,94 @@ if not TEMPLATE.exists():
     fail(f"the template body is not built yet ({TEMPLATE}): garments are decided on it")
 load(TEMPLATE)
 
-ARM = ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
-ARM_CHAIN = ("upperarm", "lowerarm", "hand")  # shoulder to wrist; fingers count as hand
-HEAD = ("neck", "head")
+def ring_near(point: Vector, normal: Vector, label: str) -> set[tuple[int, int]]:
+    """The closed edge ring of the body nearest a cut (a plane through `point`, facing `normal`) and wrapped round it.
+
+    hm08 is all quads: an edge ring continues through each 4-edge vertex by the edge that shares no face with the one it
+    came from, and is closed when it returns to its start. Candidates start from body edges lying across the cut's
+    direction within the search window; the score is the ring's mean distance from the plane plus its centre's distance
+    from `point`, so a ring round another limb at the same height loses. A cut along a plane crossed hm08's rings at
+    a slant and left a stepped neckline (all test bodies, 2026-12-13); a ring is the mesh's own line.
+    """
+    face_set = set(body_faces)
+    window = TOPS["ring_search_window_m"]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    on_body = {e for e in bm.edges if e.link_faces and all(f.index in face_set for f in e.link_faces)}
+    best, seen = None, set()
+    for start in sorted(on_body, key=lambda e: e.index):
+        a, b = start.verts
+        mid, direction = (a.co + b.co) / 2, (b.co - a.co).normalized()
+        if abs((mid - point).dot(normal)) > window or abs(direction.dot(normal)) > 0.5 or start.index in seen:
+            continue
+        ring, edge, vert, closed = [start], start, b, False
+        while len(vert.link_edges) == 4:
+            faces_of = set(edge.link_faces)
+            nxt = [e for e in vert.link_edges if e is not edge and not (set(e.link_faces) & faces_of)]
+            if len(nxt) != 1:
+                break
+            edge = nxt[0]
+            if edge is start:
+                closed = True
+                break
+            ring.append(edge)
+            vert = edge.other_vert(vert)
+        seen.update(e.index for e in ring)
+        if not closed or not all(e in on_body for e in ring):
+            continue
+        pts = [v.co for e in ring for v in e.verts]
+        centre = sum(pts, Vector()) / len(pts)
+        score = sum(abs((p - point).dot(normal)) for p in pts) / len(pts) + (centre - point).length
+        if best is None or score < best[0]:
+            best = (score, {(min(e.verts[0].index, e.verts[1].index), max(e.verts[0].index, e.verts[1].index)) for e in ring})
+    bm.free()
+    if best is None:
+        fail(f"no closed edge ring of the body near the {label} cut")
+    return best[1]
 
 
-def part(bone: str) -> str:
-    base = bone[:-2] if bone.endswith(("_l", "_r")) else bone
-    if base.startswith(ARM):
-        return "arm"
-    if base.startswith(HEAD):
-        return "head"
-    return "torso"  # root, pelvis, spine, clavicles, and the legs: what lies above a hem
-
-
-def dominant(face) -> str:
-    totals: dict[str, float] = {}
-    for v in face.vertices:
-        for g in mesh.vertices[v].groups:
-            name = group_names[g.group]
-            totals[name] = totals.get(name, 0.0) + g.weight
-    return max(sorted(totals), key=lambda n: totals[n])
-
-
-def along(bone: str, point) -> float:
+def bone_plane(bone: str, at: float) -> tuple[Vector, Vector]:
     b = arm.data.bones[bone]
     axis = b.tail_local - b.head_local
-    return (point - b.head_local).dot(axis) / axis.length_squared
+    return b.head_local + axis * at, axis.normalized()
 
 
 def select(spec: dict) -> tuple[list[int], list[int]]:
-    """The faces a top covers and the body faces it hides, by its rule on the open build's shape."""
-    face_bone = {f: dominant(mesh.polygons[f]) for f in body_faces}
-    hem_z = arm.data.bones["pelvis"].head_local.z + spec["hem_above_pelvis_m"]
-    chosen = []
+    """The faces a top covers and the body faces it hides: the region between its rings — neck, hem, both cuffs —
+    flooded from the chest without crossing a ring edge."""
+    pelvis = arm.data.bones["pelvis"].head_local
+    cuts = {
+        "neck": bone_plane("neck_01", spec["neck"]),
+        "hem": (Vector((0.0, pelvis.y, pelvis.z + spec["hem_above_pelvis_m"])), Vector((0, 0, 1))),
+    }
+    for side in ("l", "r"):
+        cuts[f"cuff_{side}"] = bone_plane(f"{spec['cuff']['bone']}_{side}", spec["cuff"]["at"])
+    walls: set[tuple[int, int]] = set()
+    for label, (point, normal) in cuts.items():
+        walls |= ring_near(point, normal, label)
+    face_set = set(body_faces)
+    by_edge: dict[tuple[int, int], list[int]] = {}
     for f in body_faces:
-        bone = face_bone[f]
-        centre = mesh.polygons[f].center
-        if part(bone) == "arm":
-            base = bone[:-2]
-            seg = ARM_CHAIN.index(base) if base in ARM_CHAIN else len(ARM_CHAIN)
-            cuff = ARM_CHAIN.index(spec["cuff"]["bone"])
-            keep = seg < cuff or (seg == cuff and along(bone, centre) <= spec["cuff"]["at"])
-        else:
-            # Torso, legs and neck between the hem and a plane across the neck bone: planes follow hm08's rings, where
-            # "the bone that weighs most" zigzags (seen on the first renders, 2026-12-13).
-            keep = centre.z >= hem_z and along("neck_01", centre) <= spec["neck"]
-        if keep:
-            chosen.append(f)
+        vs = mesh.polygons[f].vertices
+        for k in range(len(vs)):
+            by_edge.setdefault((min(vs[k], vs[k - 1]), max(vs[k], vs[k - 1])), []).append(f)
+    chest = arm.data.bones["spine_03"].head_local
+    seed = min(body_faces, key=lambda f: (Vector(mesh.polygons[f].center) - chest).length)
+    region, stack = set(), [seed]
+    while stack:
+        f = stack.pop()
+        if f in region:
+            continue
+        region.add(f)
+        vs = mesh.polygons[f].vertices
+        for k in range(len(vs)):
+            e = (min(vs[k], vs[k - 1]), max(vs[k], vs[k - 1]))
+            if e not in walls:
+                stack.extend(g for g in by_edge[e] if g in face_set and g not in region)
+    if len(region) > len(body_faces) // 2:
+        fail(f"the rings don't enclose the top: the flood from the chest reached {len(region)} of {len(body_faces)} faces")
+    chosen = sorted(region)
     # Hidden: covered faces whose every corner is at least the margin from the top's open edges.
     edge_uses: dict[tuple[int, int], int] = {}
     for f in chosen:

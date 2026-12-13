@@ -38,12 +38,9 @@
     "helper-r-eye": "eye",
     "helper-upper-teeth": "teeth",
     "helper-lower-teeth": "teeth",
-    "helper-tongue": "tongue",
-    "helper-l-eyelashes-1": "lashes",
-    "helper-l-eyelashes-2": "lashes",
-    "helper-r-eyelashes-1": "lashes",
-    "helper-r-eyelashes-2": "lashes"
+    "helper-tongue": "tongue"
   },
+  "pieces_note": "No lash pieces (Joey, 2026-12-13, 'proceed as you recommend'): flat lash strips read as a heavy black band; lashes, if any, are painted in the texture (readable over detailed).",
   "shapes": {
     "blink_l": ["eye-left-closure"],
     "blink_r": ["eye-right-closure"],
@@ -56,17 +53,18 @@
     "iris": [0.32, 0.22, 0.14],
     "pupil": [0.05, 0.05, 0.05],
     "teeth": [0.95, 0.93, 0.85],
-    "tongue": [0.75, 0.33, 0.33],
-    "lashes": [0.08, 0.06, 0.05]
+    "tongue": [0.75, 0.33, 0.33]
   },
   "colours_note": "Stand-ins for the base's review renders only; characters get high-quality textures (Joey, 2026-12-13; human-base.md §8).",
   "eye_paint_deg": { "iris": 30, "pupil": 12 },
   "eye_paint_note": "Placeholder half-angles from the eye's forward axis, set by looking at renders, not by a source.",
   "output_dir": "~/Desktop/animation-tool-data/characters/human-base/rough-v2",
   "tops": {
-    "note": "Our own tops, made from the body's surface where the garment goes (build_human_base_pieces.py): each body face belongs to the body part that weighs on it most; arm faces of bones before the cuff bone are kept whole, the cuff bone's up to a plane at a fraction along it (a cut per bone left holes at the elbow of the heaviest test body, 2026-12-13), all others between the hem (height relative to the pelvis joint) and the neckline (fraction along neck_01). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Hem and cuff places are design placeholders, judged on renders. Clearance 3 mm: garment CAD's default skin offset (skill blender-game-characters, garments reference §1). Hide margin 2 cm back from every opening: same reference §3.",
+    "note": "Our own tops, made from the body's surface where the garment goes (build_human_base_pieces.py), decided once on the template body: each opening (neck, hem, both cuffs) is the body's own closed edge ring nearest its cut — the hem at a height relative to the pelvis joint, the neckline and cuffs at a fraction along neck_01 and the cuff bone — and the top is the region between the rings, flooded from the chest. Planes and per-bone cuts left stepped edges and elbow holes (2026-12-13). Tight shells for the test bed: a tee that hangs straight needs the loose fit (garments reference §2), later. Hem and cuff places are design placeholders, judged on renders. Clearance 3 mm: garment CAD's default skin offset (skill blender-game-characters, garments reference §1). Hide margin 2 cm back from every opening: same reference §3.",
     "clearance_m": 0.003,
     "hide_margin_m": 0.02,
+    "ring_search_window_m": 0.03,
+    "ring_search_note": "How far from a cut a ring is looked for — a search window, not a gate: the nearest ring wins, and finding none stops the build.",
     "mask_size": 2048,
     "pieces": {
       "tee": {

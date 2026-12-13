@@ -110,9 +110,12 @@ at most 3 cm — heavy and thin looked alike, so they take muscle too (up to 9 c
 holes at both elbows (a cut per arm bone) — now every bone before the cuff bone is covered whole; necklines and cuffs
 went ragged on reshaped bodies (planes recomputed per shape) — **which faces a garment covers is now base data, decided
 once on the template**: every body gets the same garment faces and a byte-identical hide mask (checked), and a body
-whose faces differ from the template's is refused. **Open:** the long sleeve's neckline has a stepped notch at the side
-of the neck on every body, at rest too — a cutting plane crosses hm08's rings at a slant; garment edges should follow
-the mesh's own edge rings (next).
+whose faces differ from the template's is refused. Then a stepped notch showed at the side of the long sleeve's
+neckline on every body, at rest too: a cutting plane crossed hm08's rings at a slant. **Garment openings now follow
+the mesh's own edge rings:** each opening (neck, hem, both cuffs) is the closed edge ring nearest its cut and wrapped
+round it, and the top is the region between its rings, flooded from the chest; no ring near a cut stops the build.
+Renders: clean neckline and cuffs on all five bodies, at rest and posed; masks still byte-identical. Lash strips
+dropped (Joey, 2026-12-13: "proceed as you recommend") — they read as a heavy black band; blinks still close cleanly.
 
 **Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
 `../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
