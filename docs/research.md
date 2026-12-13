@@ -235,10 +235,23 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   **RMBG-2.0** (BRIA: non-commercial unless agreed — **out** under our rule; skipped by giving TRELLIS.2 a picture
   already cut out). Trained on Objaverse-XL, whose objects keep their own licences. Microsoft states **24 GB minimum**.
   On a 16 GB RTX 5070 Ti (2nd, measured by others): the official code at 1024 peaked ~12.7 GB with low-VRAM
-  offloading (Digital Garden, 2026-11-02); **Espalier-2** (MIT per that report — read before use) tiles the last
-  decoder stages and finishes 1536 at ~12 GB in ~4.5 min, bit-identical (over-yonder.tech, TRELLIS.2 issue #188).
-  ComfyUI's int8 route turned an anime character's colours near-black in every run while the shape stayed good
-  (vram16) — use full precision; Nate's colours are repainted by zone anyway.
+  offloading (Digital Garden, 2026-11-02). ComfyUI's int8 route turned an anime character's colours near-black in
+  every run while the shape stayed good (vram16) — use full precision; Nate's colours are repainted by zone anyway.
+  **Espalier — out** (its README, read 2026-12-12): its current 2.1 builds the shape with Hunyuan3D-2.1 (rejected
+  below), cuts out with RMBG-2.0 and paints with a paid GPT endpoint by default; the 1536 tiling others measured was an
+  earlier version.
+- **TRELLIS.2's own dependencies, read one by one (2026-12-12)** ✓: CuMesh, FlexGEMM, utils3d MIT; flash-attn BSD-3;
+  **nvdiffrast and nvdiffrec: NVIDIA source code licences, "non-commercially … research or evaluation purposes
+  only"** — used by its renderers, its texturing pipeline and `o_voxel.postprocess` (GLB export with texture baking);
+  **CuMesh's bundled cubvh** carries instant-ngp's NVIDIA licence (same limit; its README credits instant-ngp) and is
+  built into `cumesh._cubvh`, used only by remeshing and that GLB export. TRELLIS.2's **shape path needs none of
+  them**: our copies are patched so they are neither built nor loaded (`../tools/characters/patches/`), and
+  `../tools/characters/image_to_3d.py` stubs the background remover and reads every model from pinned local copies
+  offline. **DINOv3 is gated on Hugging Face with manual approval** — accepting Meta's licence is Joey's to do.
+  Environment: `~/ai-tools/envs/trellis2` — torch 2.8.0+cu128, flash-attn 2.8.3 (prebuilt wheel, runs on sm_120:
+  max difference to PyTorch's attention 0.004 in bf16), CUDA 12.8.1 toolkit installed toolkit-only in
+  `~/ai-tools/cuda-12.8` (NVIDIA's runfile, md5 checked, `--nox11` when no terminal); o-voxel's build needs
+  `MAX_JOBS=2` here (8 jobs passed the 75 % memory cap).
 - **Rejected:** Hunyuan3D 2.x (its licence's Territory excludes the EU, UK and South Korea, output included —
   `model-from-reference` §2a); FLUX.1 [dev] (non-commercial).
 

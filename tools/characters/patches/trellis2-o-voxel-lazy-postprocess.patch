@@ -1,0 +1,24 @@
+diff --git a/o-voxel/o_voxel/__init__.py b/o-voxel/o_voxel/__init__.py
+index 263b753..86dbfd4 100644
+--- a/o-voxel/o_voxel/__init__.py
++++ b/o-voxel/o_voxel/__init__.py
+@@ -1,7 +1,16 @@
++# Local change (animation-tool, tools/characters/patches): nvdiffrast, imported by postprocess (GLB export with texture baking), is licensed for non-commercial use only (NVIDIA source code licences); postprocess now loads
++# on first use, so the shape path runs without nvdiffrast installed, and anything reaching for it fails loudly.
+ from . import (
+     convert,
+     io,
+-    postprocess,
+     rasterize,
+     serialize
+-)
+\ No newline at end of file
++)
++
++
++def __getattr__(name):
++    if name == "postprocess":
++        import importlib
++
++        return importlib.import_module(".postprocess", __name__)
++    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

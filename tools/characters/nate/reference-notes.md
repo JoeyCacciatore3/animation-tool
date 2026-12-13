@@ -46,4 +46,10 @@ time, memory) are in `~/Desktop/animation-tool-data/characters/nate/references/`
   pockets and a fly rather than a plain base layer — no matter for the shape. Fit check against front v2
   (`~/Desktop/animation-tool-data/characters/nate/references/drafts/base1/fit-check.png`, after scaling 1760×2336 → 1728×2304): the base silhouette lies inside the clothed
   one but for a thin rim of line work (4.3% of its pixels, the edit's ~0.5% rescale and redrawn outlines); figure
-  height 2151 px base vs 2140 clothed.
+  height 2151 px base vs 2140 clothed. **Approved: flash 1** (Joey, 2026-12-12: "Proceed") — kept as
+  `~/Desktop/animation-tool-data/characters/nate/references/base/base-v1.png`.
+- **Cut-out** (`tools/characters/cutout_flat.py`, no model): background measured in the corners (153,138,140; spread
+  under 1 level); below row 2100 the floor shadow — the background's own colour at ~0.82 brightness (126,113,114) —
+  counted as background (249,315 px). Figure 288–1487 × 107–2271; the lowest skin at 2267. Checked on magenta: no
+  shadow, open finger gaps, clean hair:
+  `~/Desktop/animation-tool-data/characters/nate/references/base/base-v1-cutout.png`.
