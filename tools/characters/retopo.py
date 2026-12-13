@@ -179,6 +179,7 @@ def blender_arrays(mesh) -> tuple[np.ndarray, list]:
 
 
 def merge_close_points(vertices: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
+    import bpy  # noqa: F401 -- Blender as a Python module makes bmesh importable only once bpy is loaded
     import bmesh
 
     obj = blender_object(vertices, tris, "light")
@@ -194,8 +195,8 @@ def merge_close_points(vertices: np.ndarray, tris: np.ndarray) -> tuple[np.ndarr
 
 
 def quadriflow(vertices: np.ndarray, tris: np.ndarray, quads: int, seed: int) -> tuple[np.ndarray, list]:
+    import bpy  # Blender as a Python module makes bmesh importable only once bpy is loaded
     import bmesh
-    import bpy
 
     obj = blender_object(vertices, tris, "input")
     obj.data.use_mirror_x = True  # what use_mesh_symmetry mirrors across; the figure is centred on X = 0
