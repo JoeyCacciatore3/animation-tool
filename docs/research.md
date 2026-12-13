@@ -289,6 +289,19 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   `--` it rejects, so the C++ step fails while a piped run still ends 0 — build with
   `conda run -n lcqremesh --no-capture-output bash cpp/build.sh`. Check: a capsule (4,608 triangles) at `--quads 500`
   with `--field autoremesher` gave 538 quads, 27 closed loops, 0 inverted, 5.9 s, 275 MB.
+- **What a TRELLIS.2 mesh needs before remeshing** (measured on Nate clean-v1, 2026-12-13): 9,552 pieces — body,
+  **two leg shells pushed ~3 % of the height into the hips**, two eye discs, crumbs (1.75 % of the area) — 20,244 open
+  edges, 33,751 edges on 3–4 faces, and **inconsistent face orientation**: a line through the chest crosses the
+  surface twice, both crossings facing the same way (front out, back in); 45 % of faces point away from the body axis,
+  signed volume negative. Consequences: OpenMesh's decimator refuses it; **Blender's voxel remesh** (OpenVDB) returned
+  flat horizontal slabs (0.48 of 3.05 area units, the largest piece 31 %); the **generalized winding number** (libigl
+  2.6.3, fast and exact agree) reads ≈0 inside the chest — it tolerates holes and overlaps but needs consistent
+  orientation. An orientation-free inside test is needed (outside flood fill on a voxel grid) — pending Joey.
+- **QuadriFlow in Blender 5.3.1, two traps** (source `editors/object/object_remesh.cc`, `blenkernel/intern/
+  mesh_mirror.cc`): it refuses any mesh with an edge shorter than 1e-4 on every axis (absolute units, "needs to be
+  manifold" message); and with `use_mesh_symmetry` it mirrors its half without a merge map, so the halves come back
+  **unwelded** along the plane (its 0.005 tolerance unused) — every loop crossing the middle is cut. Weld the seam's
+  open-edge points afterwards.
 - **QuadriFlow** (Blender's Remesh → Quad; library BSD-3) and **QRemeshify** (QuadWild Bi-MDF in Blender, GPL-3 — a
   tool licence, our output stays ours): even quads, guided by marked edges, few loops — scored barely above a random
   grid on eyes and mouth in FlowTopo's evaluation. **FlowTopo** adds face loops with paid Meta APIs and says joint
