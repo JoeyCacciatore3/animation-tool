@@ -53,3 +53,13 @@ time, memory) are in `~/Desktop/animation-tool-data/characters/nate/references/`
   counted as background (249,315 px). Figure 288–1487 × 107–2271; the lowest skin at 2267. Checked on magenta: no
   shadow, open finger gaps, clean hair:
   `~/Desktop/animation-tool-data/characters/nate/references/base/base-v1-cutout.png`.
+
+## 3D
+
+- **Base v1, seed 1** (`tools/characters/image_to_3d.py`, TRELLIS.2 1024 cascade; 89 s, 2.67 GiB, 2,482,688 faces;
+  `~/Desktop/animation-tool-data/characters/nate/meshes/base-v1/`, review renders by `tools/characters/render_views.py`
+  in its `renders-seed1` folder). Right: a whole, coherent body from one picture — profile with brow, nose and chin, an invented
+  back of the head and body that agrees with the front, separate fingers, toes, knees. To fix: the reference's ink
+  outlines came through as dark lines in the colours and as shallow grooves in the shape (round knobs at elbows and
+  knees, a band under the chest); the tee and shorts are fused to the body (fine for a base layer this fitted); units
+  are TRELLIS.2's 1-unit cube, not metres; 2.5 M faces raw.

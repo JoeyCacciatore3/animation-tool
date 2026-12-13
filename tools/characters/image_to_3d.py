@@ -46,7 +46,9 @@ def parse() -> argparse.Namespace:
         "--model-ids",
         default="microsoft/TRELLIS.2-4B@af44b45f2e35a493886929c6d786e563ec68364d; "
         "microsoft/TRELLIS-image-large@25e0d31ffbebe4b5a97464dd851910efc3002d96 (ss decoder only); "
-        "facebook/dinov3-vitl16-pretrain-lvd1689m@(revision recorded at download)",
+        "DINOv3 ViT-L/16 LVD-1689M from camenduru/dinov3-vitl16-pretrain-lvd1689m@3c276edd87d6f6e569ff0c4400e086807d0f3881 "
+        "(Meta's gated original redistributed under its licence; weights sha256 dcb2e451…, equal in 9 copies and value "
+        "for value to timm/vit_large_patch16_dinov3.lvd1689m@30c11095 — docs/research.md §3j)",
         help="what the local copies are, written into each record",
     )
     p.add_argument("--image", type=Path, required=True, help="an RGBA cut-out")

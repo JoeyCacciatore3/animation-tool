@@ -247,7 +247,17 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   built into `cumesh._cubvh`, used only by remeshing and that GLB export. TRELLIS.2's **shape path needs none of
   them**: our copies are patched so they are neither built nor loaded (`../tools/characters/patches/`), and
   `../tools/characters/image_to_3d.py` stubs the background remover and reads every model from pinned local copies
-  offline. **DINOv3 is gated on Hugging Face with manual approval** — accepting Meta's licence is Joey's to do.
+  offline. **DINOv3 is gated on Hugging Face with manual approval**; Joey asked for instant access (2026-12-12), so
+  it comes from an ungated copy its licence permits (redistribution with the licence included), verified before use:
+  Meta's page still shows the file's size (1,212,559,808 bytes) and its small files' git hashes, though not the
+  weights' hash; **nine independent copies share one SHA-256** (`dcb2e451…`) at that size with Meta's own config,
+  preprocessing and licence files; and the copy used (`camenduru/dinov3-vitl16-pretrain-lvd1689m@3c276edd`) equals
+  **timm's independent conversion value for value** (`timm/vit_large_patch16_dinov3.lvd1689m@30c11095`; 303,079,424
+  values in 318 tensors, largest difference 0.0; the q/v biases timm drops are exactly 0). Meta's licence binds
+  whoever uses the weights, wherever the copy came from.
+  **First result** (Nate's base body, 1024 cascade, seed 1): 89 s, 2.67 GiB peak PyTorch allocation with its low-VRAM
+  mode, 2,482,688 faces — a coherent body from one picture (profile, back of head, fingers, toes); the drawing's ink
+  outlines come through as dark lines and shallow grooves (elbows, knees, chest band).
   Environment: `~/ai-tools/envs/trellis2` — torch 2.8.0+cu128, flash-attn 2.8.3 (prebuilt wheel, runs on sm_120:
   max difference to PyTorch's attention 0.004 in bf16), CUDA 12.8.1 toolkit installed toolkit-only in
   `~/ai-tools/cuda-12.8` (NVIDIA's runfile, md5 checked, `--nox11` when no terminal); o-voxel's build needs
