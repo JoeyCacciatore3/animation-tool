@@ -17,6 +17,14 @@ material as the base, no paid assets.
   (joint cubes, tights and skirt shells, the hair shell) never ship.
 - **Shape:** hm08's CC0 shape targets reshape it into each person; Nate is then wrapped onto his own shape (clean-v1 is
   the target). One topology for everyone, so UVs, weights, face shapes and every carried piece stay valid. ⚠
+- **The body is defined first, before anything is built on it** (Joey, 2026-12-13, on piece 1's renders: "This appears
+  to be a woman, so this is why I said slow down and make sure we pay attention to what we're doing"). `base.obj` alone
+  is not a person: MakeHuman's own default applies its macro targets on top (gender, age, muscle, weight, race,
+  proportions, height — MPFB's macro.json in its targets folder; weights computed as in MPFB's `targetservice.py`, read 2026-12-13),
+  and untargeted it reads as a woman. A body is a set of macro values in the config; a male body is gender 1.0. The
+  male race-gender-age targets move every joint cube but the ground's, both eyes, the teeth and the tongue (measured),
+  so the skeleton and face pieces follow. MPFB applies breast targets without the gender factor (its own comment);
+  ours weight them by the female share.
 - **Rest pose:** hm08's A-pose (upper arms ~50° below horizontal, elbows slightly bent, legs ~8° apart — measured
   from its joint cubes). One rest pose for the whole family (`animation-systems` §1).
 - **Units:** metres; Nate about 1.78 m (hm08 as shipped is 1.67 m).
@@ -80,11 +88,13 @@ review renders by `render_human_base.py`; output in `~/Desktop/animation-tool-da
 `mouth_open` (1,328); 14,136 vertices, 28,044 triangles (body 26,756); one mesh, one skin, 7 materials. The GLB is
 read back and gated: joint names, shape names, zero default weights, at most 4 influences, weights summing to 1 within
 storage rounding. Renders: the test pose bends shoulder, elbow, hip and knee cleanly; `blink_l` closes the character's
-own left eye. Seen and open: the raw hm08 body is MakeHuman's neutral (between male and female) — the male shape comes
-with Nate's shaping (§8); the lash strips, flat dark, read as a heavy black band; the eyeballs' 70 faces make the
+own left eye. **Wrong body:** piece 1 used `base.obj` with no macro targets, which reads as a woman — the agent saw
+it on these renders, wrote it off as "MakeHuman's neutral" without checking (false: MakeHuman's neutral applies
+macro targets), and built piece 2a on it. Piece 1 and 2a are rebuilt on a defined male body before anything else
+(§2). Also open: the lash strips, flat dark, read as a heavy black band; the eyeballs' 70 faces make the
 painted iris coarse; the mouth's inside is skin-coloured (hm08 marks no mouth group — colour zones in §8).
 
-**Piece 2a built 2026-12-13 — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
+**Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
 `../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
 surface where it goes — arm faces up to the cuff by a plane across the bone, everything else between a level hem and a
 plane across the neck bone — lifted 3 mm along the body's normals, with the body's weights copied vertex for vertex, so
