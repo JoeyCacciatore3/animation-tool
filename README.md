@@ -25,6 +25,11 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
   Mirrored edits where a move is symmetrical, one side where it isn't; values as named settings; variants per
   scenario.
 - **Understand the machinery first:** high-end movement "comes out looking bad" when it isn't understood.
+- **Readable over detailed** (Joey, 2026-12-13): "simplified, readable, well understandable animations, are more
+  important than having high details that no one really can understand, and that are hard to use or tie in the games
+  properly" — clear, obvious motions and emotions read better to players, are easier to tie into a game, and small
+  savings "add up … once they're multiplied by many scenarios". Default to the simple version; add detail only where
+  it shows.
 - **No paid assets** (Joey, 2026-12-13): "We are not paying for assets as we want our own. We can use whats free and
   open sourced to advance our work." — free and open material (licence read) as a base we build on; what we make is
   ours.

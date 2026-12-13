@@ -6,8 +6,9 @@ rest is decided or measured. When approved, the numbers and names move into one 
 
 ## 1. What it must do (Joey, 2026-12-13)
 Change hair; open and close the mouth; open and close the eyes; change clothes — built right from the start, every
-variation tested early. Normal human proportions; the hard areas (hair, eyes, tongue) kept simple: "these details
-often take too much time and never look great and are not always noticeable." Free and open
+variation tested early. Normal human proportions; the hard areas (hair, eyes, tongue, jaw) kept simple: "these
+details often take too much time and never look great and are not always noticeable." Readable over detailed
+(README): clear, obvious motions and emotions players understand. Free and open
 material as the base, no paid assets.
 
 ## 2. The body
@@ -29,7 +30,9 @@ material as the base, no paid assets.
   `upperarm`, `lowerarm`, `hand`, three joints per finger (`thumb`, `index`, `middle`, `ring`, `pinky` `_01..03`);
   `thigh`, `calf`, `foot`, `ball`. Side suffix `_l`/`_r` — Blender's mirror tools read it (its manual: an underscore
   and lower-case l/r is a valid pair).
-- **Added for the face** (VRM 1.0's optional humanoid joints): `jaw`, `eye_l`, `eye_r`, children of `head`.
+- **Face joints: open** — the face moves by shapes only (§4), so VRM's optional `jaw`, `eye_l`, `eye_r` would sit
+  unused: kept for a later glance or jaw without re-exporting every body and piece, or dropped to keep the skeleton
+  lean. Joey's call.
 - **Twist joints:** extra children of the upper arm, forearm, thigh and calf, their rotation baked into every clip;
   how many is set by a roll test on our mesh (skill `blender-game-characters`, its limb-twist reference §3), not chosen
   now.
@@ -40,13 +43,13 @@ material as the base, no paid assets.
 ## 4. Face ⚠ (decided in outline by Joey, 2026-12-13 — research §4)
 | Part | How it moves | Data |
 |---|---|---|
-| Eyeballs | **still — they look ahead** (Joey, 2026-12-13: eyes simple); `eye_l` / `eye_r` kept in the skeleton, unused, so a glance can come later without re-exporting everything ⚠ | separate pieces, 100 % on their eye joint; flat painted white, iris colour and pupil — no wet layers, reflections or lid-follow |
+| Eyeballs | **still — they look ahead** (Joey, 2026-12-13: eyes simple) | separate pieces, rigid on `head` (or an unused eye joint, §3); flat painted white, iris colour and pupil — no wet layers, reflections or lid-follow |
 | Lids | blink shapes `blinkLeft`, `blinkRight` (VRM names) | hm08's eye-closure targets — tested: clean closure, lashes follow |
 | Lashes and brows | lashes ride the lid shapes; brows painted on the skin | — |
-| Jaw | `jaw` joint opens the mouth | lower face weighted to `jaw` |
-| Teeth | upper on `head`, lower on `jaw` | hm08 helper pieces |
-| Tongue | **static**, carried by `jaw` | no joints or shapes of its own |
-| Talking, expressions | later, only when needed: a few shapes (VRM's `aa ih ou ee oh`, emotions) | each ~0.46 MB of GPU memory per distinct body in three.js r187 |
+| Mouth | shape `mouthOpen` (Joey, 2026-12-13: "Even jaw may be too much") — used short of full, which reads as a yell | hm08's mouth-open target — tested: the lower teeth and tongue go with it, nothing pokes through |
+| Teeth | upper still; lower carried by the mouth shape | hm08 helper pieces, rigid on `head` |
+| Tongue | **static**, carried by the mouth shape | no joints or shapes of its own |
+| Talking, emotions | later, only when needed: a few clear, readable shapes | each ~0.46 MB of GPU memory per distinct body in three.js r187; the three above ~1.4 MB |
 
 ## 5. Hair ⚠
 One solid sculpted piece per style, on `head`. Long locks add a spring chain: the style's file carries the shared
@@ -64,10 +67,10 @@ reference §6).
 - A piece with joints of its own (a coat tail) works like hair (§5), its chain under the nearest core joint.
 
 ## 7. First build — rough, every feature present ⚠
-Before any polish: hm08 at Nate's height with the skeleton above; blink shapes; jaw; plain painted eyeballs; two
+Before any polish: hm08 at Nate's height with the skeleton above; blink and mouth shapes; plain painted eyeballs; two
 hairstyles (one short and rigid, one with a spring chain); two tops and one bottom with hide masks. Exported to GLB,
 read back and checked (joint names and rest, `mesh.weights` all zero, hide masks), then loaded in our tool: swap hair,
-swap tops, blink, open the jaw, play a test pose. What breaks is fixed and written down before step 8.
+swap tops, blink, open the mouth, play a test pose. What breaks is fixed and written down before step 8.
 
 ## 8. Then
 Nate's real shape (wrap onto clean-v1), weights with the soft cap, twist roll test, UV-based colour zones and textures,
