@@ -450,6 +450,22 @@ automatic remesher can't give a family template its face rings or shared topolog
   https://docs.blender.org/manual/en/latest/interface/operators.html · https://www.figma.com/blog/behind-our-redesign-ui3/
   · https://www.figma.com/blog/our-approach-to-designing-ui3/
 
+## 3o. Which way is up, left and forward on a character — the standards (read 2026-12-13, for the posing pad)
+- **Anatomy** names every direction from the body itself, in the **standard anatomical position** — "standing erect and
+  at rest", feet on the ground, arms at the sides, palms forward — never from the viewer, "even when its appendages
+  are in another position"; left and right are the subject's own (Wikipedia, Standard anatomical position; Anatomical
+  terms of location). Motions are named by the plane they occur in: angular ones (flexion and extension) bring two
+  bones together or apart; **rotational** ones turn a part "along a longitudinal axis, such as turning the head"
+  (Anatomical terms of motion).
+- **glTF 2.0** (spec §3.4): "+Y as up, +Z as forward, and −X as right; the front of a glTF asset faces +Z", metres,
+  right-handed. USDZ uses the same (Khronos 3D Commerce asset guidelines).
+- **Our five bodies follow it** (measured at rest 2026-12-13): head high on +Y; `hand_l` at x +0.42…+0.49 m, `hand_r`
+  its mirror, so the character's own right is −X; the ball of the foot 12–14 cm in front of the ankle (+Z). A
+  character facing the viewer has its left on the viewer's right.
+- Sources: https://en.wikipedia.org/wiki/Standard_anatomical_position ·
+  https://en.wikipedia.org/wiki/Anatomical_terms_of_location · https://en.wikipedia.org/wiki/Anatomical_terms_of_motion ·
+  https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html (§3.4)
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
