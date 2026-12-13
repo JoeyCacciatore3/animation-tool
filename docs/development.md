@@ -7,8 +7,14 @@ again when the workspace is made. Nothing here is built yet._
 - **pnpm workspaces**, packages in `packages/`, named `@anim/*`: `core` (the animation data and math — no DOM, no
   renderer, no Node built-ins; today the rotation log and exp, `rotation.ts`), `commands` (transactions, undo and
   redo on plain JSON documents, `history.ts` — nothing about animation; the map editor's share, `DESIGN.md` §7),
-  `app` (the page: three.js view, `pnpm dev` → http://127.0.0.1:5180). `server` (files on this machine, the agent
-  bridge) is added when saving arrives.
+  `app` (the page: three.js view and panel, `pnpm dev` → http://127.0.0.1:5180), `server` (the file API the dev
+  server mounts at `/api` — projects and GLB models in `~/Desktop/animation-tool-data`, or `ANIM_TOOL_DATA`; the
+  agent bridge joins it in build step 3). `core` and `commands` reach the page; `server` runs in Node only.
+- **The local server's guards** (skill security, local apps on 127.0.0.1): a request must be addressed to this
+  machine by name (DNS rebinding); a change must carry the `x-animation-tool` header and, when the browser says,
+  come from the same origin; files are named by a checked pattern, never given as paths, and every resolved path is
+  checked to stay in the data folder; a model must start with the GLB magic bytes; writes land in a temporary file
+  renamed over the real one. Each guard has a test (`packages/server/src/file-api.test.ts`).
 - **No build step between packages:** each points its `exports` at its `.ts` sources; Node runs them (type
   stripping), Vite compiles them for the page.
 - **TypeScript** strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals` and

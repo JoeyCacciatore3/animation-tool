@@ -34,6 +34,38 @@ export function quatLog(q: Quat): Vec3 {
   return [q[0] * k, q[1] * k, q[2] * k];
 }
 
+/** a·b: rotate by b, then by a (Hamilton product; three.js and glTF use the same convention). */
+export function quatMul(a: Quat, b: Quat): Quat {
+  return [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+}
+
+/** `q` scaled to unit length; null when it has none to scale (all zero, or not finite). */
+export function quatNormalize(q: readonly number[]): Quat | null {
+  const [x = Number.NaN, y = Number.NaN, z = Number.NaN, w = Number.NaN] = q;
+  const n = Math.hypot(x, y, z, w);
+  if (!Number.isFinite(n) || n === 0) return null;
+  return [x / n, y / n, z / n, w / n];
+}
+
+/** `v` rotated by the unit quaternion `q`. */
+export function quatRotate(q: Quat, v: Vec3): Vec3 {
+  // v' = v + 2w(u×v) + 2u×(u×v), u = q.xyz — the expansion of q·v·q⁻¹ without building quaternions.
+  const [x, y, z, w] = q;
+  const cx = y * v[2] - z * v[1];
+  const cy = z * v[0] - x * v[2];
+  const cz = x * v[1] - y * v[0];
+  return [
+    v[0] + 2 * (w * cx + y * cz - z * cy),
+    v[1] + 2 * (w * cy + z * cx - x * cz),
+    v[2] + 2 * (w * cz + x * cy - y * cx),
+  ];
+}
+
 /** The rotation as an axis scaled by its full angle in radians — the form for angular velocity and joint limits. */
 export function toScaledAngleAxis(q: Quat): Vec3 {
   const v = quatLog(quatAbs(q));

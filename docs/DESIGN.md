@@ -56,6 +56,13 @@ All ours, never borrowed clips (§3b): video Joey films, traced into key poses (
 
 ## 6. Order to build — each a step shown to Joey ⚠
 1. Core skeleton, pose and clip data; load a rigged glTF; draw it; commands with undo; save and open a project.
+   **Built 2026-12-12** (clips wait for step 2, where keys arrive): the skeleton, forward kinematics, the project
+   file (version 1) and its commands (`model.open`, `pose.rotate`, `pose.reset-joint`, `pose.reset`) in `core`; the
+   command list in `commands`; the file server in `server` (projects and GLB models in `~/Desktop/animation-tool-data`,
+   guarded against other web pages); the page — open a .glb, pick a joint by its dot or name, turn it with the rotate
+   gizmo, undo and redo (buttons, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y), reset, save and open. **For the export step:**
+   three.js's loader strips `.`, `:`, `/`, `[`, `]` and spaces from node names (`upperarm.l` → `upperarml`), so the
+   tool's joint names can differ from the file's; the export maps them back to the file's own names.
 2. Posing: drag points with the solver stack, mirror, keys on a timeline, playback; export GLB.
 3. The agent's bridge to the same commands.
 4. The slider family, pose library, curves, motion paths, retime.

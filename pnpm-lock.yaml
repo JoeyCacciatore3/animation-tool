@@ -209,10 +209,22 @@ importers:
 
   packages/app:
     dependencies:
+      '@anim/commands':
+        specifier: workspace:*
+        version: link:../commands
+      '@anim/core':
+        specifier: workspace:*
+        version: link:../core
       three:
         specifier: 0.187.0
         version: 0.187.0
     devDependencies:
+      '@anim/server':
+        specifier: workspace:*
+        version: link:../server
+      '@types/node':
+        specifier: 22.20.5
+        version: 22.20.5
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
@@ -222,7 +234,17 @@ importers:
 
   packages/commands: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@anim/commands':
+        specifier: workspace:*
+        version: link:../commands
+
+  packages/server:
+    dependencies:
+      '@anim/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

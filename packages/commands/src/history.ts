@@ -96,6 +96,14 @@ export class History {
     return this.#doc;
   }
 
+  get canUndo(): boolean {
+    return this.#done.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.#undone.length > 0;
+  }
+
   /** Runs the edits as one transaction and returns it. Each edit sees the ones before it. A new transaction clears
    * redo: it no longer follows from what is undone. */
   do(name: string, edits: readonly Edit[]): Transaction {

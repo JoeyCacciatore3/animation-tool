@@ -1,0 +1,165 @@
+/* A working tool's panel (skill frontend-design, System UI register): dense, quiet, one accent — the picked joint,
+   the same amber as its dot in the view. The system's own UI font: the tool runs on this machine with nothing fetched,
+   and no font file to licence. Contrast of every text colour on its surface ≥ 4.5:1 (WCAG AA). */
+:root {
+  --surface: #1d2024;
+  --panel: #24282d;
+  --border: rgb(255 255 255 / 0.12);
+  --text: #e6e8eb;
+  --muted: #a5acb5;
+  --accent: #e0a03a;
+  --danger: #ff8a80;
+  --space: 0.5rem;
+  color-scheme: dark;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: grid;
+  grid-template-columns: 16.5rem 1fr;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 2);
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  min-height: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 0 0 var(--space);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.grow {
+  flex: 1;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  gap: var(--space);
+}
+
+.row > input,
+.row > select {
+  flex: 1;
+  min-width: 0;
+}
+
+button,
+input,
+select {
+  min-height: 28px;
+  padding: 0 var(--space);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+button:hover:not(:disabled) {
+  background: #2e3339;
+}
+
+button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.joints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.joints button {
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.joints button.picked {
+  color: var(--accent);
+  background: rgb(224 160 58 / 0.12);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.info,
+.status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 1.4em;
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.unsaved {
+  color: var(--accent);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.view canvas {
+  display: block;
+}
