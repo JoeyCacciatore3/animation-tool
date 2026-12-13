@@ -50,6 +50,18 @@ of the two at a time — they share the port). Your files go to `~/Desktop/anima
   properly" — clear, obvious motions and emotions read better to players, are easier to tie into a game, and small
   savings "add up … once they're multiplied by many scenarios". Default to the simple version; add detail only where
   it shows.
+- **Create characters in it, on the same core rig** (Joey, 2026-12-13): "expand different features of the body but keep
+  the same core rigging and skeleton … make a larger head or a different shape torso" for different games; the face's
+  features shaped directly, not swapped — "smoothing ears or enlarging ears, or … pull the corner of the ear to make it
+  elf-like"; eyes, nose, mouth and ears can be resized or removed. Texturing too, later. Not complex yet, but built
+  intelligently.
+- **Items stay separate** (Joey, 2026-12-13): hair, clothes, weapons, armour and equipment are each game's own items,
+  "always … separate … we can pull each item as needed and understand how everything works fully" — added later, never
+  required.
+- **A professional app** (Joey, 2026-12-13): "world-class expectations", "easy to use for humans with a mouse and a
+  keyboard on a computer screen", "comfortable to use and everything works fully"; "use what you need as you need it,
+  but it's not done in an overwhelming fashion" — nothing set up so that one task needs everything. Polish the interface
+  first, then add features.
 - **Make our own wherever we can** (Joey, 2026-12-13): "We can use free items but the goal is to always create what we
   can so we have freedom of decision" — free and open items only where we can't make the thing yet.
 - **No paid assets** (Joey, 2026-12-13): "We are not paying for assets as we want our own. We can use whats free and

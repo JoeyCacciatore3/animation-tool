@@ -433,6 +433,23 @@ automatic remesher can't give a family template its face rings or shared topolog
   their rotation baked into every clip (glTF has no constraints; its skinning is linear blend); humanoid joints and
   their keys untouched, so engine humanoid maps still work; the count set by a roll test on our own mesh.
 
+## 3n. How professional creation tools lay out their screen (read 2026-12-13, for Joey's "professional app")
+- **Workspaces per task** — Blender 5.3: "predefined window layouts … each geared towards a specific task such as
+  modeling, animating" (Layout, Modeling, Sculpting, UV Editing, Texture Paint, Shading, Animation…), switched by tabs
+  on the top bar, Ctrl+PageUp/PageDown; its default Layout: 3D viewport, Outliner, Properties, Timeline. A task shows
+  the editors it needs, not every editor (manual, Interface › Workspaces).
+- **Find any command by name** — Blender's Menu Search, F3: type part of an operator's name, pick with the arrows and
+  Enter; it also shows the menu where the operator lives (manual, Interface › Operators).
+- **The work centre stage; panels fixed, resizable, collapsible** — Figma's UI3 (blog, June and October 2024): it tried
+  floating panels and reversed them after measuring — they "cramped the canvas, especially on smaller screens" and
+  "slowed people down" ("Speed is a feature"); shipped fixed, resizable side panels, a slim toolbar, "Minimize UI" to
+  collapse the sides, the most-used controls at the top of the properties panel, inputs with visible backgrounds and
+  borders, and optional labels so newcomers learn while experts stay fast. A layout should leave "logical places for
+  future capabilities to slot in."
+- Sources: https://docs.blender.org/manual/en/latest/interface/window_system/workspaces.html ·
+  https://docs.blender.org/manual/en/latest/interface/operators.html · https://www.figma.com/blog/behind-our-redesign-ui3/
+  · https://www.figma.com/blog/our-approach-to-designing-ui3/
+
 ## 4. What it means ⚠
 - **Skeleton families, not one rig per monster.** One **humanoid base** — a standard human proportion, its gameplay
   points named (hands, weapon, tool, bow — `the-enclosure:docs/research/hits-from-animation.md`) — that every humanoid people shares: elves,
