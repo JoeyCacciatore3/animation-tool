@@ -117,6 +117,24 @@ round it, and the top is the region between its rings, flooded from the chest; n
 Renders: clean neckline and cuffs on all five bodies, at rest and posed; masks still byte-identical. Lash strips
 dropped (Joey, 2026-12-13: "proceed as you recommend") — they read as a heavy black band; blinks still close cleanly.
 
+**The bottom, built 2026-12-13 — `trousers`** (the "one bottom" of this section, missed until then). **Draft:** its
+length and which layer goes over the other are the agent's proposal, asked and awaiting Joey's pick — full length,
+the top worn over it; shorts or a tucked top are a config change (`garments` in `human_base.json`). Made as the tops
+are, by the same builder, now general: each garment's slot, layer, openings (level, or across a bone, per side) and
+the joint its region is flooded from come from config. Trousers: waist ring at 10 cm above the pelvis joint, cuffs at
+0.9 along the calf, flooded from the pelvis; 2,708 triangles, hide 1,254 body faces, one piece with three openings.
+**Layers:** each garment is lifted by its layer's clearance, 3 mm a layer (trousers layer 1 at 3 mm, tops layer 2 at
+6 mm). Every layer copies its body vertex's weights and is lifted along that vertex's rest normal, so all layers of one
+vertex skin as body + clearance × the same skinned normal: an outer layer stays outside an inner one in every pose by
+construction, with no squash shape (garments with their own topology will need one — garments reference §1). A gate stops
+the build when two garments of different slots cover the same skin on the same layer. Measured on the template: both
+the tops' hem and the trousers' waist follow hm08 rings that dip ~4.5 cm at the front (the V seen at the front); the
+hem lies below the waist all round, overlapping it 3.3 cm at the front, 2.3 at the sides, 1.8 at the back — on the
+same body vertices, so the overlap holds in every pose. Renders of every top with every bottom on all five bodies
+(`build_human_base_all.sh` reviews each piece alone and each top+bottom outfit, with waist and knee views): no skin
+between them at rest or in the test pose (spine twisted 20°, thigh up 60°, knee bent 90°); knees and ankle cuffs
+clean.
+
 **Piece 3 — into our tool, in four steps (Joey, 2026-12-13: "Start"):** 3a the character as data, 3b seeing it, 3c
 springs running, 3d the panel. **3a built 2026-12-13.** A **character package** per test body
 (`../../tools/characters/package_human_base.py`, run by `build_human_base_all.sh`; written to
@@ -141,6 +159,7 @@ a red "TEST ONLY — never for a game" note. Gates: the build now also checks ea
 triangulation, the one the glTF exporter writes); **the load test** (`dress.packages.test.ts`, run by the packager on
 every package): each piece bound to its body deforms as on its own skeleton under a pose bending shoulders, elbows,
 neck, spine and the hair chain — 20 of 20 within 1e-5 m; with the binding planted wrong, all 20 fail by 19–42 cm.
+Since the trousers the pose also bends both hips, a knee, an ankle and the lower spine: 25 of 25 within 1e-5 m.
 Not yet: export refusing test-only pieces (export arrives with build step 2c).
 **3c built 2026-12-13 — springs running.** Core `../../packages/core/src/spring.ts`: VRMC_springBone 1.0's reference
 algorithm on a whole chain, root to tip, at a fixed 60 steps a second (a frame longer than 0.25 s is cut to it), time
@@ -179,14 +198,15 @@ with a straight hairline reads as a skull cap. Both styles carry `"test_only": t
 piece.json; real hairstyles are character work at high quality.
 
 **Piece 2a built 2026-12-13 on the wrong body (see piece 1) — two tops of our own** (Joey, 2026-12-13: "always create what we can"):
-`../../tools/characters/build_human_base_pieces.py`, settings under `tops` in `human_base.json`. Each top is the body's
+`../../tools/characters/build_human_base_pieces.py`, settings now under `garments` in `human_base.json`. Each top is the body's
 surface where it goes — arm faces up to the cuff by a plane across the bone, everything else between a level hem and a
-plane across the neck bone — lifted 3 mm along the body's normals, with the body's weights copied vertex for vertex, so
+plane across the neck bone — lifted 3 mm along the body's normals (6 mm since the trousers: tops are layer 2), with the body's weights copied vertex for vertex, so
 it bends exactly as the skin under it. It hides the body faces it covers, 2 cm back from every opening, as a 2048²
 mask in the body's UV space (hm08's body UVs measured: no texel shared by two faces, 62 % of the square covered).
 Gates, all passing: one piece with four openings; the mask read at every body face's UV centre equals the hidden set;
 joint names, order and inverse bind matrices identical to the body's GLB; the body GLB's SHA-256 recorded in each
-piece.json. Tee 3,336 triangles (hides 1,470 body faces), long sleeve 4,812 (hides 2,188). Renders, worn with the
+piece.json. Tee 3,336 triangles (hides 1,470 body faces), long sleeve 4,812 (hides 2,188) on that body; on rough-v2's
+faces, decided on the template, tee 3,328 (1,476), long sleeve 4,772 (2,186). Renders, worn with the
 hidden skin removed: both bend through the test pose without skin showing. Learned on the way: a hem cut by "the bone
 that weighs most" zigzags — planes follow hm08's rings; on hm08 the crotch is level with the pelvis joint, so a hem near
 it runs into the leg join (leotard look) — the tops' hem sits 6 cm above the pelvis joint. Open: tight shells read as a

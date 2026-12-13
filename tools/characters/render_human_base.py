@@ -1,11 +1,12 @@
 """Review renders of a human base build: rest views, the face shapes, and a test pose that bends every major joint.
 
 Headless Blender:
-  blender --background --factory-startup --python-exit-code 1 --python render_human_base.py -- BUILD_DIR [PIECE ...]
+  blender --background --factory-startup --python-exit-code 1 --python render_human_base.py -- BUILD_DIR [OUTFIT ...]
 
-Without pieces: reads BUILD_DIR/human-base.blend, writes BUILD_DIR/review/*.png. With pieces (names of garments built
-by build_human_base_pieces.py): reads human-base-pieces.blend and renders each piece worn alone, the body faces it
-hides removed as a game would draw it, to review/<piece>-*.png.
+Without outfits: reads BUILD_DIR/human-base.blend, writes BUILD_DIR/review/*.png. With outfits — each a piece name or
+several joined by "+" (tee+trousers), pieces built by build_human_base_pieces.py and build_human_base_hair.py: reads
+human-base-pieces.blend and renders each outfit worn, the body faces any of its pieces hides removed as a game would
+draw it, to review/<outfit>-*.png.
 """
 
 import math
@@ -17,10 +18,10 @@ from mathutils import Matrix, Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 BUILD = Path(ARGS[0]).expanduser()
-PIECES = ARGS[1:]
+OUTFITS = ARGS[1:]
 OUT = BUILD / "review"
 OUT.mkdir(exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(BUILD / ("human-base-pieces.blend" if PIECES else "human-base.blend")))
+bpy.ops.wm.open_mainfile(filepath=str(BUILD / ("human-base-pieces.blend" if OUTFITS else "human-base.blend")))
 scene = bpy.context.scene
 body = bpy.data.objects["human_base"]
 arm = bpy.data.objects["skeleton"]
@@ -83,19 +84,23 @@ def test_pose() -> None:
     rotate("head", "Z", 30)
 
 
-if PIECES:
+if OUTFITS:
     import bmesh
 
     full_mesh = body.data
-    for piece in PIECES:
-        for name in PIECES:
-            bpy.data.objects[name].hide_render = name != piece
+    every_piece = {name for outfit in OUTFITS for name in outfit.split("+")}
+    for outfit in OUTFITS:
+        worn_pieces = outfit.split("+")
+        for name in every_piece:
+            bpy.data.objects[name].hide_render = name not in worn_pieces
         worn = full_mesh.copy()
         bm = bmesh.new()
         bm.from_mesh(worn)
-        layer = bm.faces.layers.bool.get(f"hide_{piece}")  # hair hides nothing
-        if layer is not None:
-            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer]], context="FACES_ONLY")
+        layers = [bm.faces.layers.bool.get(f"hide_{p}") for p in worn_pieces]  # hair hides nothing
+        layers = [layer for layer in layers if layer is not None]
+        if layers:
+            hidden = [f for f in bm.faces if any(f[layer] for layer in layers)]
+            bmesh.ops.delete(bm, geom=hidden, context="FACES_ONLY")
         bm.to_mesh(worn)
         bm.free()
         body.data = worn
@@ -103,20 +108,23 @@ if PIECES:
             pb.matrix_basis.identity()
         bpy.context.view_layer.update()
         for view in ("front", "three-quarter", "back"):
-            shoot(f"{piece}-rest-{view}", VIEWS[view], height / 2, full)
-        shoot(f"{piece}-rest-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
+            shoot(f"{outfit}-rest-{view}", VIEWS[view], height / 2, full)
+        shoot(f"{outfit}-rest-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
+        shoot(f"{outfit}-rest-waist", (0.9, -0.6, 0.1), height * 0.55, height * 0.3, 700)
         for view, d in (("head-front", (0, -1, 0.1)), ("head-side", (1, 0, 0.1)), ("head-back", (0.4, 1, 0.2))):
-            shoot(f"{piece}-rest-{view}", d, height * 0.9, height * 0.22, 600)
+            shoot(f"{outfit}-rest-{view}", d, height * 0.9, height * 0.22, 600)
         test_pose()
         # A chain of the piece's own swings as a spring would leave it, so its bending shows.
         for i, deg in enumerate((35, 20, 15)):
             if f"hair_tail_{i + 1:02d}" in arm.pose.bones:
                 rotate(f"hair_tail_{i + 1:02d}", "X", deg)
-        shoot(f"{piece}-pose-head-back", (0.4, 1, 0.2), height * 0.9, height * 0.25, 600)
+        shoot(f"{outfit}-pose-head-back", (0.4, 1, 0.2), height * 0.9, height * 0.25, 600)
         for view in ("front", "three-quarter", "back"):
-            shoot(f"{piece}-pose-{view}", VIEWS[view], height / 2, full)
-        shoot(f"{piece}-pose-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
-        shoot(f"{piece}-pose-armpit", (-0.3, -1, -0.2), height * 0.72, height * 0.3, 700)
+            shoot(f"{outfit}-pose-{view}", VIEWS[view], height / 2, full)
+        shoot(f"{outfit}-pose-shoulder", (0.9, -0.5, 0.4), height * 0.75, height * 0.3, 700)
+        shoot(f"{outfit}-pose-armpit", (-0.3, -1, -0.2), height * 0.72, height * 0.3, 700)
+        shoot(f"{outfit}-pose-waist", (0.9, -0.6, 0.1), height * 0.55, height * 0.3, 700)
+        shoot(f"{outfit}-pose-knee", (1, -0.6, 0.2), height * 0.3, height * 0.4, 700)
         body.data = full_mesh
     print("REVIEW OK")
     raise SystemExit(0)

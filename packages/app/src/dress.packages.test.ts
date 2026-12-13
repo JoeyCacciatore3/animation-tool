@@ -13,7 +13,8 @@ import { bindPiece, skinnedMeshes } from "./dress.ts";
 const folder = process.env["ANIM_PACKAGES"];
 const packages = folder ? readdirSync(folder).filter((n) => !n.startsWith(".")) : [];
 
-/** Joint turns (degrees about one axis) that bend the shoulders, elbows, neck and spine, and a hair chain. */
+/** Joint turns (degrees about one local axis) that bend the shoulders, elbows, neck, spine, hips, knees and an ankle,
+ * and a hair chain — every joint a top, a bottom or hair spans. */
 const POSE: readonly [string, Vector3, number][] = [
   ["upperarm_l", new Vector3(0, 0, 1), 50],
   ["lowerarm_l", new Vector3(1, 0, 0), 80],
@@ -21,6 +22,11 @@ const POSE: readonly [string, Vector3, number][] = [
   ["neck_01", new Vector3(0, 1, 0), 25],
   ["head", new Vector3(1, 0, 0), 20],
   ["spine_02", new Vector3(0, 0, 1), 15],
+  ["spine_01", new Vector3(0, 1, 0), 20],
+  ["thigh_l", new Vector3(1, 0, 0), -60],
+  ["calf_l", new Vector3(1, 0, 0), 90],
+  ["foot_l", new Vector3(1, 0, 0), 25],
+  ["thigh_r", new Vector3(0, 0, 1), 30],
   ["hair_tail_01", new Vector3(1, 0, 0), 35],
   ["hair_tail_02", new Vector3(1, 0, 0), 20],
 ];

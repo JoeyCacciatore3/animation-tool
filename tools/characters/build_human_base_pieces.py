@@ -1,11 +1,11 @@
-"""Build our own tops for the human base from the body's surface (docs/characters/human-base.md §6–§7, piece 2a).
+"""Build our own garments for the human base from the body's surface (docs/characters/human-base.md §6–§7, piece 2a).
 
 Headless Blender, after build_human_base.py for the same test body:
   blender --background --factory-startup --python-exit-code 1 --python build_human_base_pieces.py -- human_base.json BODY
 
-Each top is the body's surface where the garment goes, lifted off the skin by the clearance along the body's normals;
-its hem, cuffs and neck are the sheet's open edges. It copies the body's weights vertex for vertex, so it bends exactly
-as the skin under it. It hides the body faces it covers, back from every opening by the hide margin, as a mask in the
+Each garment is the body's surface where it goes, lifted off the skin along the body's normals by its layer's
+clearance; its openings (hem, cuffs, neck, waist) are the sheet's open edges. It copies the body's weights vertex for
+vertex, so it bends exactly as the skin under it, and an outer layer stays outside an inner one in every pose. It hides the body faces it covers, back from every opening by the hide margin, as a mask in the
 body's UV space (meshopt and importers reorder triangles; UVs travel with their vertices). Writes pieces/<name>/
 (<name>.glb, <name>-hide.png, piece.json) and human-base-pieces.blend for review; every check failing stops the build.
 """
@@ -32,7 +32,7 @@ if ARGV[1] not in CFG["test_bodies"]:
     fail(f"unknown test body {ARGV[1]!r}")
 OUT = Path(CFG["output_dir"]).expanduser() / ARGV[1]
 TEMPLATE = Path(CFG["output_dir"]).expanduser() / "template" / "human-base.blend"
-TOPS = CFG["tops"]
+GARMENTS = CFG["garments"]
 
 
 def load(path: Path):
@@ -62,7 +62,7 @@ def ring_near(point: Vector, normal: Vector, label: str) -> set[tuple[int, int]]
     a slant and left a stepped neckline (all test bodies, 2026-12-13); a ring is the mesh's own line.
     """
     face_set = set(body_faces)
-    window = TOPS["ring_search_window_m"]
+    window = GARMENTS["ring_search_window_m"]
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bm.verts.ensure_lookup_table()
@@ -105,16 +105,26 @@ def bone_plane(bone: str, at: float) -> tuple[Vector, Vector]:
     return b.head_local + axis * at, axis.normalized()
 
 
-def select(spec: dict) -> tuple[list[int], list[int]]:
-    """The faces a top covers and the body faces it hides: the region between its rings — neck, hem, both cuffs —
-    flooded from the chest without crossing a ring edge."""
+def cuts_of(spec: dict) -> dict[str, tuple[Vector, Vector]]:
+    """Each opening's cut as (point, normal): level at a height above the pelvis joint, or across a bone at a fraction
+    along it — once per side when per_side."""
     pelvis = arm.data.bones["pelvis"].head_local
-    cuts = {
-        "neck": bone_plane("neck_01", spec["neck"]),
-        "hem": (Vector((0.0, pelvis.y, pelvis.z + spec["hem_above_pelvis_m"])), Vector((0, 0, 1))),
-    }
-    for side in ("l", "r"):
-        cuts[f"cuff_{side}"] = bone_plane(f"{spec['cuff']['bone']}_{side}", spec["cuff"]["at"])
+    cuts: dict[str, tuple[Vector, Vector]] = {}
+    for o in spec["openings"]:
+        if "level_above_pelvis_m" in o:
+            cuts[o["name"]] = (Vector((0.0, pelvis.y, pelvis.z + o["level_above_pelvis_m"])), Vector((0, 0, 1)))
+        elif o.get("per_side"):
+            for side in ("l", "r"):
+                cuts[f"{o['name']}_{side}"] = bone_plane(f"{o['across_bone']}_{side}", o["at"])
+        else:
+            cuts[o["name"]] = bone_plane(o["across_bone"], o["at"])
+    return cuts
+
+
+def select(spec: dict) -> tuple[list[int], list[int]]:
+    """The faces a garment covers and the body faces it hides: the region between its rings, flooded from the body
+    face nearest its fill_from joint without crossing a ring edge."""
+    cuts = cuts_of(spec)
     walls: set[tuple[int, int]] = set()
     for label, (point, normal) in cuts.items():
         walls |= ring_near(point, normal, label)
@@ -124,8 +134,8 @@ def select(spec: dict) -> tuple[list[int], list[int]]:
         vs = mesh.polygons[f].vertices
         for k in range(len(vs)):
             by_edge.setdefault((min(vs[k], vs[k - 1]), max(vs[k], vs[k - 1])), []).append(f)
-    chest = arm.data.bones["spine_03"].head_local
-    seed = min(body_faces, key=lambda f: (Vector(mesh.polygons[f].center) - chest).length)
+    inside = arm.data.bones[spec["fill_from"]].head_local
+    seed = min(body_faces, key=lambda f: (Vector(mesh.polygons[f].center) - inside).length)
     region, stack = set(), [seed]
     while stack:
         f = stack.pop()
@@ -138,7 +148,8 @@ def select(spec: dict) -> tuple[list[int], list[int]]:
             if e not in walls:
                 stack.extend(g for g in by_edge[e] if g in face_set and g not in region)
     if len(region) > len(body_faces) // 2:
-        fail(f"the rings don't enclose the top: the flood from the chest reached {len(region)} of {len(body_faces)} faces")
+        fail(f"the rings don't enclose the garment: the flood from {spec['fill_from']} reached {len(region)} of "
+             f"{len(body_faces)} faces")
     chosen = sorted(region)
     # Hidden: covered faces whose every corner is at least the margin from the top's open edges.
     edge_uses: dict[tuple[int, int], int] = {}
@@ -149,14 +160,23 @@ def select(spec: dict) -> tuple[list[int], list[int]]:
             edge_uses[e] = edge_uses.get(e, 0) + 1
     rim = np.array([mesh.vertices[v].co for v in sorted({v for e, n in edge_uses.items() if n == 1 for v in e})])
     covered = {v for f in chosen for v in mesh.polygons[f].vertices}
-    far = {v: np.sqrt(((rim - np.array(mesh.vertices[v].co)) ** 2).sum(1)).min() >= TOPS["hide_margin_m"] for v in covered}
+    far = {v: np.sqrt(((rim - np.array(mesh.vertices[v].co)) ** 2).sum(1)).min() >= GARMENTS["hide_margin_m"]
+           for v in covered}
     return chosen, [f for f in chosen if all(far[v] for v in mesh.polygons[f].vertices)]
 
 
-# Which faces a top covers is base data on the shared topology: decided once on the template's shape, so every body
+# Which faces a garment covers is base data on the shared topology: decided once on the template's shape, so every body
 # gets the same garment edges and the same hide mask. Cut per body, the planes crossed the reshaped bodies' rings and
 # left ragged necklines and cuffs (heavy and male test bodies, 2026-12-13).
-selection = {name: select(spec) for name, spec in TOPS["pieces"].items()}
+selection = {name: select(spec) for name, spec in GARMENTS["pieces"].items()}
+
+# Garments of different slots that cover the same skin are worn together, one over the other: on one layer they would
+# lie on the same surface and flicker through each other.
+for a, spec_a in GARMENTS["pieces"].items():
+    for b, spec_b in GARMENTS["pieces"].items():
+        shared = set(selection[a][0]) & set(selection[b][0])
+        if a < b and spec_a["slot"] != spec_b["slot"] and shared and spec_a["layer"] == spec_b["layer"]:
+            fail(f"{a} and {b} cover {len(shared)} of the same body faces on the same layer {spec_a['layer']}")
 template_topology = [tuple(p.vertices) for p in mesh.polygons]
 load(OUT / "human-base.blend")
 if [tuple(p.vertices) for p in mesh.polygons] != template_topology:
@@ -182,10 +202,12 @@ def skin_of(raw: bytes) -> tuple[list[str], np.ndarray]:
 body_joints, body_ibm = skin_of(body_glb)
 metrics: dict = {"body_glb_sha256": hashlib.sha256(body_glb).hexdigest()}
 
-for name, spec in TOPS["pieces"].items():
+for name, spec in GARMENTS["pieces"].items():
     chosen, hidden = selection[name]
+    clearance = spec["layer"] * GARMENTS["layer_clearance_m"]
+    expected_openings = len(cuts_of(spec))
 
-    # The sheet: chosen faces, lifted by the clearance along the body's rest normals; weights and UVs copied.
+    # The sheet: chosen faces, lifted by its layer's clearance along the body's rest normals; weights and UVs copied.
     vmap: dict[int, int] = {}
     for f in chosen:
         for v in mesh.polygons[f].vertices:
@@ -193,7 +215,7 @@ for name, spec in TOPS["pieces"].items():
     coords = [None] * len(vmap)
     for old, new in vmap.items():
         v = mesh.vertices[old]
-        coords[new] = v.co + v.normal * TOPS["clearance_m"]
+        coords[new] = v.co + v.normal * clearance
     gmesh = bpy.data.meshes.new(name)
     gmesh.from_pydata(coords, [], [[vmap[v] for v in mesh.polygons[f].vertices] for f in chosen])
     guv = gmesh.uv_layers.new(name="UVMap").data
@@ -221,7 +243,7 @@ for name, spec in TOPS["pieces"].items():
     garment.parent = arm
     garment.modifiers.new("skeleton", "ARMATURE").object = arm
 
-    # Shape of the sheet: one piece, its openings counted (a top: waist, neck, two arm openings).
+    # Shape of the sheet: one piece, one open edge per cut (a top: hem, neck, two cuffs; trousers: waist, two cuffs).
     bm = bmesh.new()
     bm.from_mesh(gmesh)
     boundary = [e for e in bm.edges if e.is_boundary]
@@ -254,15 +276,15 @@ for name, spec in TOPS["pieces"].items():
         c = sum(pts, pts[0] * 0) / len(pts)
         openings.append(f"{len(members)} edges at ({c.x:+.3f}, {c.y:+.3f}, {c.z:.3f})")
     bm.free()
-    if pieces != 1 or loops != 4:
-        fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and 4 (waist, neck, two arms): {openings}")
+    if pieces != 1 or loops != expected_openings:
+        fail(f"{name}: {pieces} pieces and {loops} openings, expected 1 and {expected_openings}: {openings}")
 
     attr = mesh.attributes.new(f"hide_{name}", "BOOLEAN", "FACE")
     for f in hidden:
         attr.data[f].value = True
 
     # The mask, in the body's UV space: hidden faces rasterised at texel centres, plus each one's centre texel.
-    size = TOPS["mask_size"]
+    size = GARMENTS["mask_size"]
     mask = np.zeros((size, size), np.uint8)
     hidden_set = set(hidden)
 
@@ -333,15 +355,15 @@ for name, spec in TOPS["pieces"].items():
         fail(f"{name}: {len(gltf['meshes'])} meshes in its GLB")
 
     info = {
-        "slot": "top",
+        "slot": spec["slot"],
         "name": name,
         "test_only": spec["test_only"],  # tight test shells, never game quality (Joey, 2026-12-13, on the test hair)
-        "layer": 1,
+        "layer": spec["layer"],
         "body_glb_sha256": metrics["body_glb_sha256"],
-        "clearance_m": TOPS["clearance_m"],
+        "clearance_m": clearance,
         "hide_mask": f"{name}-hide.png",
         "hide_mask_convention": "white = hidden; sample at each body triangle's UV centre in glTF UVs, PNG rows top-down",
-        "hide_margin_m": TOPS["hide_margin_m"],
+        "hide_margin_m": GARMENTS["hide_margin_m"],
         "faces": len(chosen),
         "triangles": sum(len(mesh.polygons[f].vertices) - 2 for f in chosen),
         "body_faces_hidden": len(hidden),
