@@ -297,31 +297,47 @@ the 12.8 the 50-series needs (TRELLIS.2 compiles CUDA extensions) — a newer to
   flat horizontal slabs (0.48 of 3.05 area units, the largest piece 31 %); the **generalized winding number** (libigl
   2.6.3, fast and exact agree) reads ≈0 inside the chest — it tolerates holes and overlaps but needs consistent
   orientation. **What works** (Joey, 2026-12-13: "Proceed as you recommend"): an orientation-free outside flood fill
-  on a voxel grid, then marching cubes on the exact distance — `../tools/characters/retopo.py`. The wall must be 2
-  voxels on clean-v1 (1 leaked into the chest: solid volume 0.0076 vs 0.1378; 3 the same; 5 bridged the thighs).
-  Result: one closed piece, genus 0, 0.037 % of the height off the dense mesh on average (p95 0.15 %), 44 s.
-- **First comparison on Nate clean-v1** (2026-12-13, decimated to 20k vertices, both remeshers on the identical
-  input, measured against the closed surface; `animation-tool-data/characters/nate/retopo/clean-v1/retopo.json`):
+  on a voxel grid, the closing done in **exact distances** — `../tools/characters/retopo.py`. The wall must be 2
+  voxels on clean-v1 (1 leaked into the chest: solid volume 0.0076 vs 0.1378; 3 the same; 5 bridged the thighs). A
+  first version closed by voxel labels (grid-step distance against the wall) and left a visible stair pattern over
+  the whole body; the exact closing — the flooded outside's boundary placed by exact distance, then the level one
+  wall back inside it by exact distance to it — is smooth (renders compared), 0.020 % of the height off the dense
+  mesh on average (p95 0.095 %, was 0.037 / 0.155), one closed piece, genus 0, 47 s; on a capsule p95 0.53 → 0.048 %.
+- **Mirror** (Nate's design: "symmetric body, asymmetric gear"): Nate as generated is mirror-symmetric in x = 0 to
+  0.063 % of the height on average, under 0.1 % in every region but the hair (up to 2.1 %). The tool mirrors the distance
+  field (`--mirror auto`: keeps the half that changes the shape least; left 0.0471 vs right 0.0452 % — a near tie
+  that flipped between two runs, so either half is fine). Result: **exactly mirrored topology** from both remeshers
+  (every vertex has a partner at its exact mirror position, every quad a mirror quad), and LCQRemesh detects the
+  symmetry and meshes one half.
+- **Comparison on Nate clean-v1, mirrored** (2026-12-13; 20k-vertex input read from the same file by both; doublets
+  removed from both; measured against the closed surface;
+  `animation-tool-data/characters/nate/retopo/clean-v1-mirrored/retopo.json`, unmirrored run beside it):
 
-  | target | method | quads | closed loops | irregular (valence 2) | folded quads | mean shape | mean / p95 off (% of height) |
+  | target | method | quads | closed loops | irregular | folded quads | mean shape | mean / p95 off (% of height) |
   |---|---|---|---|---|---|---|---|
-  | 2,000 | LCQRemesh | 1,926 | **81** | 72 (10) | 4 | 0.964 | 0.11 / 0.32 |
-  | 2,000 | QuadriFlow | 1,762 | 18 | 117 (0) | 8 | 0.927 | 0.13 / 0.40 |
-  | 5,000 | LCQRemesh | 4,988 | **140** | 101 (13) | 4 | 0.975 | 0.055 / 0.16 |
-  | 5,000 | QuadriFlow | 4,084 | 37 | 144 (0) | 2 | 0.956 | 0.086 / 0.25 |
-  | 10,000 | LCQRemesh | 9,667 | **184** | 169 (18) | 6 | 0.977 | 0.039 / 0.12 |
-  | 10,000 | QuadriFlow | 7,922 | 42 | 202 (0) | 8 | 0.934 | 0.068 / 0.21 |
+  | 2,000 | LCQRemesh | 2,150 | **101** | 68 | **0** | 0.973 | 0.099 / 0.29 |
+  | 2,000 | QuadriFlow | 1,974 | 44 | 103 | 2 | 0.950 | 0.095 / 0.29 |
+  | 5,000 | LCQRemesh | 5,070 | **151** | 106 | **0** | 0.982 | 0.052 / 0.17 |
+  | 5,000 | QuadriFlow | 4,168 | 71 | 134 | 4 | 0.945 | 0.061 / 0.20 |
+  | 10,000 | LCQRemesh | 10,072 | **233** | 132 | **0** | 0.986 | 0.030 / 0.10 |
+  | 10,000 | QuadriFlow | 8,006 | 53 | 190 | 14 | 0.939 | 0.056 / 0.20 |
 
-  "Mean shape" = mean scaled Jacobian (1 = square). LCQRemesh wins every measure but valence-2 vertices (doublets,
-  which QuadriFlow avoids) and takes 11–18 s vs 1–2 s. Its loops ring the arms and legs; neither makes eye or mouth
-  rings at these counts (too few quads on the face). LCQRemesh found Nate not mirror-symmetric (most nearly in
-  x = 0, up to 1.1–2.5 h off) and meshed him as he is. All six results: one closed piece, genus 0. One run, one
-  seed, AutoRemesher's field (not CrossLift).
+  "Mean shape" = mean scaled Jacobian (1 = square). LCQRemesh: 2–4× the loops, no folds, better quads, as close or
+  closer; 15–40 s vs 1–2 s. Unmirrored, the same picture (LCQRemesh 93/154/194 loops, 0 folds; QuadriFlow 46/43/29
+  loops, up to 77 folds at 10,000). Its loops ring the arms and legs; neither makes eye or mouth rings at these counts
+  (too few quads on the face). All twelve results: one closed piece, genus 0. One seed, AutoRemesher's field (not
+  CrossLift). An earlier table here was measured through two bugs since fixed (the stair-stepped surface; a QuadriFlow
+  seam weld by distance that merged wrong points) and is replaced.
+- **Doublets cause the folds**: LCQRemesh leaves valence-2 vertices (4–19 per result), and 13 of its 14 folded quads
+  touched one. Merging each doublet's two quads into one (repeat until none) removed every LCQRemesh fold on the
+  mirrored body.
 - **QuadriFlow in Blender 5.3.1, two traps** (source `editors/object/object_remesh.cc`, `blenkernel/intern/
   mesh_mirror.cc`): it refuses any mesh with an edge shorter than 1e-4 on every axis (absolute units, "needs to be
   manifold" message); and with `use_mesh_symmetry` it mirrors its half without a merge map, so the halves come back
-  **unwelded** along the plane (its 0.005 tolerance unused) — every loop crossing the middle is cut. Weld the seam's
-  open-edge points afterwards.
+  **unwelded** along the plane (its 0.005 tolerance unused) — every loop crossing the middle is cut. No weld distance
+  works (at 10,000 quads partners lay up to 0.0057 apart, other seam points 0.0051): the halves are exact mirror
+  images, so weld each seam point to the one at its exact mirror position. It is also sensitive to input rounding
+  (the same mesh in memory and through a 9-digit OBJ gave different results, one with a broken seam).
 - **QuadriFlow** (Blender's Remesh → Quad; library BSD-3) and **QRemeshify** (QuadWild Bi-MDF in Blender, GPL-3 — a
   tool licence, our output stays ours): even quads, guided by marked edges, few loops — scored barely above a random
   grid on eyes and mouth in FlowTopo's evaluation. **FlowTopo** adds face loops with paid Meta APIs and says joint

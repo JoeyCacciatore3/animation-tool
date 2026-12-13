@@ -10,17 +10,19 @@ the `bpy` module. Blender, QuadriFlow, libQEx and SuiteSparse are GPL tools here
 
 Everything happens in one frame — centred, longest side 2, LCQRemesh's benchmark standard — and retopo.json keeps the
 transform back to the input's units:
- 1. Closed surface, by an inside test that needs no face orientation: on a voxel grid, nodes within one voxel of the
-    surface are wall; the outside is flooded from a corner; nodes farther than the wall from the outside are solid
-    (a morphological closing, so the outside does not eat into the body). Marching cubes (scikit-image) on the exact
-    distance to the input, signed by that solid, places the surface finer than a voxel. Overlapping shells fuse,
-    inner pieces vanish, gaps narrower than about two voxels seal. TRELLIS.2 meshes need this: their faces point
-    inconsistently, which broke Blender's voxel remesh and the generalized winding number (docs/research.md §3k).
-    The largest piece is kept. The voxel is a share of the next step's mean edge, so the grid does not limit it.
+ 1. Closed surface, by an inside test that needs no face orientation: on a voxel grid, nodes within --wall-voxels
+    of the surface are wall and the outside is flooded from a corner; then a closing in exact distances (the
+    flooded outside's boundary, one wall out, and the level one wall back inside it), extracted by marching cubes
+    (scikit-image). Overlapping shells fuse, inner pieces vanish, gaps narrower than about two walls seal.
+    TRELLIS.2 meshes need this: their faces point inconsistently, which broke Blender's voxel remesh and the
+    generalized winding number (docs/research.md §3k). The largest piece is kept. The voxel is a share of the next
+    step's mean edge, so the grid does not limit it. With --mirror, one half of the field is copied onto the other
+    first, so the surface is mirror-exact.
  2. Light input: OpenMesh quadric decimation to --vertices (the paper's inputs: about 20k), then points closer than
-    QuadriFlow's zero-length limit merged, so both remeshers get the identical mesh.
+    QuadriFlow's zero-length limit merged; written once, and both remeshers read that file.
  3. LCQRemesh with AutoRemesher's local cross field, and QuadriFlow with X mirror symmetry, per quad count.
- 4. Per result, against the closed surface: distance both ways on --samples surface points (mean, p95, max, as % of
+ 4. Doublets (valence-2 vertices) removed from each result (the raw file kept as raw.obj); then per result, against
+    the closed surface: distance both ways on --samples surface points (mean, p95, max, as % of
     height), closed edge loops and irregular vertices (LCQRemesh's own `edge_loops`, the count its report gives),
     quad quality (its scaled Jacobians), and renders with loops in red (its renderer).
 """
@@ -43,11 +45,12 @@ import trimesh
 # that box's diagonal clears every such edge.
 QUADRIFLOW_ZERO_EDGE = 1e-4
 MERGE_DISTANCE = QUADRIFLOW_ZERO_EDGE * math.sqrt(3)
-# QuadriFlow's symmetry remeshes one half and mirrors it, meaning to weld the halves within this tolerance
+# QuadriFlow's symmetry remeshes one half and mirrors it, meaning to weld the halves within 0.005
 # (object_remesh.cc, QUADRIFLOW_MIRROR_BISECT_TOLERANCE), but its mirror call passes no merge map, so Blender
-# 5.3.1 returns the halves unwelded along the plane (mesh_mirror.cc: do_vtargetmap needs r_vert_merge_map). We weld
-# the open-edge points it leaves there, at the tolerance Blender intended.
-QUADRIFLOW_MIRROR_WELD = 0.005
+# 5.3.1 returns the halves unwelded along the plane (mesh_mirror.cc: do_vtargetmap needs r_vert_merge_map). No weld
+# distance works: on Nate at 10,000 quads partners lay up to 0.0057 apart and other seam points 0.0051 apart (the
+# seam strays up to 0.003 off the plane). The halves are exact mirror images, though, so `quadriflow` welds each
+# seam point to the one at its exact mirror position.
 # LCQRemesh's benchmark frame: the longest bounding-box side scaled to 2, centred (paper App. B.1).
 FRAME_EXTENT = 2.0
 
@@ -69,6 +72,10 @@ def parse() -> argparse.Namespace:
     p.add_argument("--samples", type=int, default=20000)
     # LCQRemesh processes, one per collar size tried; capped below its default 10 for a shared workstation.
     p.add_argument("--workers", type=int, default=4)
+    # Mirror the closed surface across x = 0 of the frame (the bounding-box centre; a figure with one-sided gear needs
+    # its plane measured first): keep his left (+X; the figure faces -Y) or right half, or auto = whichever changes
+    # the shape least, measured. For bodies designed symmetric, so the topology comes out symmetric too.
+    p.add_argument("--mirror", choices=("off", "auto", "left", "right"), default="off")
     p.add_argument("--seed", type=int, default=0)
     return p.parse_args()
 
@@ -140,6 +147,39 @@ def surface_distance(query, points: np.ndarray, chunk: int = 500_000) -> np.ndar
     return out
 
 
+def remove_doublets(vertices: np.ndarray, faces) -> tuple[np.ndarray, list, int]:
+    """Merge the two quads at every valence-2 vertex into one quad over their four other corners, dropping the
+    vertex; repeat while a merge makes a new one; drop unused vertices. Such a pair shares both of the vertex's
+    edges, so the quads are nearly degenerate: on Nate's LCQRemesh results 13 of 14 folded quads touched one."""
+    faces = [list(map(int, f)) for f in faces]
+    removed = 0
+    while True:
+        incident: dict[int, list[int]] = {}
+        for index, face in enumerate(faces):
+            for corner in face:
+                incident.setdefault(corner, []).append(index)
+        merged: set[int] = set()
+        for vertex, owners in incident.items():
+            if len(owners) != 2 or merged & set(owners) or any(len(faces[i]) != 4 for i in owners):
+                continue
+            first, second = (faces[i][faces[i].index(vertex):] + faces[i][:faces[i].index(vertex)] for i in owners)
+            _, b, x, a = first  # edges v>b, b>x, x>a, a>v
+            _, a2, y, b2 = second  # the neighbour runs the shared edges the other way: v>a, ..., b>v
+            if (a2, b2) != (a, b) or len({a, y, b, x}) < 4:
+                continue
+            faces[owners[0]] = [a, y, b, x]
+            faces[owners[1]] = []
+            merged.update(owners)
+            removed += 1
+        faces = [f for f in faces if f]
+        if not merged:
+            break
+    used = np.unique(np.concatenate([np.asarray(f) for f in faces]))
+    remap = np.full(len(vertices), -1, dtype=np.int64)
+    remap[used] = np.arange(len(used))
+    return vertices[used], [remap[f].tolist() for f in faces], removed
+
+
 def largest_piece(vertices: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
     mesh = trimesh.Trimesh(vertices, tris, process=False)
     pieces = sorted(trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(tris))),
@@ -207,29 +247,46 @@ def quadriflow(vertices: np.ndarray, tris: np.ndarray, quads: int, seed: int) ->
         raise RuntimeError(f"QuadriFlow returned {result}")
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    seam = [v for v in bm.verts if v.is_boundary]
-    bmesh.ops.remove_doubles(bm, verts=seam, dist=QUADRIFLOW_MIRROR_WELD)
+    pairs: dict[tuple[float, float, float], list] = {}
+    for vertex in bm.verts:
+        if vertex.is_boundary:
+            pairs.setdefault((abs(vertex.co.x), vertex.co.y, vertex.co.z), []).append(vertex)
+    odd = [group for group in pairs.values() if len(group) != 2]
+    if odd:
+        bm.free()
+        raise RuntimeError(f"QuadriFlow seam: {len(odd)} points without exactly one mirror partner")
+    for kept, other in pairs.values():
+        kept.co.x = 0.0  # a symmetric surface's seam lies on the plane
+    bmesh.ops.weld_verts(bm, targetmap={other: kept for kept, other in pairs.values()})
     bm.to_mesh(obj.data)
     bm.free()
-    return blender_arrays(obj.data)
+    out_vertices, faces = blender_arrays(obj.data)
+    # Its mirrored half can still meet itself wrongly at the seam (seen once on Nate: two quads running one seam edge
+    # the same way, at a crease near the plane); such a result is reported as failed, not measured.
+    check = surface_check(faces, len(out_vertices))
+    if check["open_edges"] or check["overshared_edges"] or check["pieces"] != 1:
+        raise RuntimeError(f"QuadriFlow result is not one closed surface after the seam weld: {check}")
+    return out_vertices, faces
 
 
 # --- steps -----------------------------------------------------------------------------------------------------------
 
 
-def flood_fill_surface(vertices: np.ndarray, tris: np.ndarray, voxel: float,
-                       wall: float) -> tuple[np.ndarray, np.ndarray]:
-    """The closed outer surface of a triangle soup, whatever way its faces point (see step 1 above). `wall`: nodes
-    this close to the surface block the flood, so holes up to about twice it seal and gaps up to about twice it
-    bridge."""
+def flood_fill_field(vertices: np.ndarray, tris: np.ndarray, voxel: float,
+                     wall: float) -> tuple[np.ndarray, np.ndarray]:
+    """Signed distance to the closed outer surface of a triangle soup, whatever way its faces point (see step 1
+    above), on a grid whose X nodes lie symmetric about x = 0 (node n at x = 0), so a mirror is an index flip. `wall`:
+    nodes this close to the surface block the flood, so holes up to about twice it seal and gaps up to about twice
+    it bridge. Returns the field (negative inside) and the grid's lowest corner."""
     from lcqremesh.mesh.proximity import surface_query
     from scipy import ndimage
     from scipy.spatial import cKDTree
-    from skimage.measure import marching_cubes
 
     pad = wall + 3 * voxel  # the outside must surround the figure, corner included
     lower = vertices.min(axis=0) - pad
     counts = np.ceil((vertices.max(axis=0) + pad - lower) / voxel).astype(int) + 1
+    half = int(np.ceil((np.abs(vertices[:, 0]).max() + pad) / voxel))
+    lower[0], counts[0] = -half * voxel, 2 * half + 1
     axes = [lower[k] + voxel * np.arange(counts[k]) for k in range(3)]
     grid = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
     # Exact distances only near the surface: every surface point lies within the longest edge of a vertex, so a
@@ -243,12 +300,49 @@ def flood_fill_surface(vertices: np.ndarray, tris: np.ndarray, voxel: float,
     distance = distance.reshape(counts)
     labels, _ = ndimage.label(distance > wall)  # 6-connected open space
     outside = labels == labels[0, 0, 0]
-    solid = ndimage.distance_transform_edt(~outside) * voxel > wall
+    # The closing in exact distances, not voxel labels (a label-based closing compares grid-step distances with the
+    # wall and left a visible stair pattern on Nate): first the flooded outside's boundary, the surface `wall` out from
+    # the figure, placed by the exact distance; then the level `wall` back inside it, by exact distance to it. Where
+    # the figure is smooth at the wall's scale that level is the figure's own outer surface; narrower gaps fill round.
+    offset = np.where(outside | (distance <= wall), distance - wall, -voxel)  # inner cavities count as inside
+    offset_vertices, offset_faces = level_surface(offset, lower, voxel)
+    back = np.where(outside, distance - wall, distance)  # bounds where exactness is not needed: only the sign is read
+    band = (distance <= 2 * wall + 2 * voxel).reshape(-1)
+    back.reshape(-1)[band] = surface_distance(
+        surface_query(trimesh.Trimesh(offset_vertices, offset_faces, process=False)), grid[band])
+    return np.where(offset > 0, back, -back) + wall, lower
+
+
+def mirrored_field(field: np.ndarray, keep: str) -> np.ndarray:
+    """The field with one half copied onto the other across x = 0 (the grid's middle X node). The figure faces -Y,
+    so his left is +X."""
+    half = field.shape[0] // 2
+    out = field.copy()
+    if keep == "left":
+        out[:half] = field[half + 1:][::-1]
+    else:
+        out[half + 1:] = field[:half][::-1]
+    return out
+
+
+def field_surface(field: np.ndarray, lower: np.ndarray, voxel: float) -> tuple[np.ndarray, np.ndarray, dict]:
+    """The field's zero level by marching cubes, its largest piece kept."""
+    return largest_piece(*level_surface(field, lower, voxel))
+
+
+def level_surface(field: np.ndarray, lower: np.ndarray, voxel: float) -> tuple[np.ndarray, np.ndarray]:
+    """The field's zero level by marching cubes, every piece."""
+    from skimage.measure import marching_cubes
+
     # Negative inside; with this field "descent" winds the faces outward (checked by the positive-volume gate in main;
     # "ascent" came out inward on a capsule).
-    out_vertices, faces, _, _ = marching_cubes(np.where(solid, -distance, distance), level=0.0,
-                                               spacing=(voxel,) * 3, gradient_direction="descent")
-    return out_vertices + lower, np.asarray(faces, dtype=np.int64)
+    vertices, faces, _, _ = marching_cubes(field, level=0.0, spacing=(voxel,) * 3, gradient_direction="descent")
+    # A node lying almost on the surface yields one point from several cube edges, with zero-area triangles between
+    # the copies (196 on a capsule): weld identical positions, drop the triangles that collapse.
+    vertices, inverse = np.unique(vertices, axis=0, return_inverse=True)
+    faces = inverse.reshape(-1)[faces]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    return vertices + lower, np.asarray(faces, dtype=np.int64)
 
 
 def decimate(vertices: np.ndarray, tris: np.ndarray, target: int) -> tuple[np.ndarray, np.ndarray]:
@@ -312,6 +406,7 @@ def render(path: Path, stem: Path) -> Path:
 def main() -> None:
     args = parse()
     from lcqremesh.mesh.proximity import surface_query
+    from lcqremesh.mesh.topology import read_polygons
 
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
@@ -336,17 +431,39 @@ def main() -> None:
     mean_edge = math.sqrt(4 * area / (math.sqrt(3) * 2 * args.vertices))
     voxel = args.voxel_share * mean_edge
     started = time.monotonic()
-    closed_vertices, closed_tris = flood_fill_surface(dense_vertices, dense_tris, voxel, args.wall_voxels * voxel)
-    closed_vertices, closed_tris, dropped = largest_piece(closed_vertices, closed_tris)
+    field, field_lower = flood_fill_field(dense_vertices, dense_tris, voxel, args.wall_voxels * voxel)
+    closed_vertices, closed_tris, dropped = field_surface(field, field_lower, voxel)
+    write_obj(out / "closed-surface.obj", closed_vertices, closed_tris)
+    if args.mirror != "off":
+        # Each kept half against the unmirrored surface, both ways, on --samples points: auto keeps the half that
+        # changes the shape least.
+        as_made = trimesh.Trimesh(closed_vertices, closed_tris, process=False)
+        as_made_query = surface_query(as_made)
+        as_made_points = trimesh.sample.sample_surface(as_made, args.samples, seed=args.seed)[0]
+        options = {}
+        for keep in (("left", "right") if args.mirror == "auto" else (args.mirror,)):
+            v, t, info = field_surface(mirrored_field(field, keep), field_lower, voxel)
+            candidate = trimesh.Trimesh(v, t, process=False)
+            options[keep] = {
+                "mesh": (v, t, info),
+                "to_unmirrored": distances(as_made_query, trimesh.sample.sample_surface(
+                    candidate, args.samples, seed=args.seed)[0], height),
+                "from_unmirrored": distances(surface_query(candidate), as_made_points, height)}
+        keep = min(options, key=lambda k: options[k]["to_unmirrored"]["mean_pct"]
+                   + options[k]["from_unmirrored"]["mean_pct"])
+        closed_vertices, closed_tris, dropped = options[keep]["mesh"]
+        write_obj(out / "closed-surface-mirrored.obj", closed_vertices, closed_tris)
+        record["mirror"] = {"plane": "x = 0 (the frame's bounding-box centre)", "kept": keep,
+                            **{k: {m: o[m] for m in ("to_unmirrored", "from_unmirrored")} for k, o in options.items()}}
+        log(f"mirror: {record['mirror']}")
     closed = trimesh.Trimesh(closed_vertices, closed_tris, process=False)
     if closed.volume <= 0:
         raise SystemExit("the closed surface winds inward")
-    write_obj(out / "closed-surface.obj", closed_vertices, closed_tris)
     dense_query = surface_query(trimesh.Trimesh(dense_vertices, dense_tris, process=False))
     closed_points = trimesh.sample.sample_surface(closed, args.samples, seed=args.seed)[0]
     record["closed_surface"] = {
-        "voxel": voxel, "wall": args.wall_voxels * voxel, "mean_edge_planned": mean_edge, **dropped, **surface_check(closed_tris, len(closed_vertices)),
-        "volume": float(closed.volume),
+        "voxel": voxel, "wall": args.wall_voxels * voxel, "mean_edge_planned": mean_edge, **dropped,
+        **surface_check(closed_tris, len(closed_vertices)), "volume": float(closed.volume),
         # Only this direction: the dense mesh's inner shells (leg tops inside the hips, crumbs) have no counterpart.
         "to_dense": distances(dense_query, closed_points, height),
         "seconds": round(time.monotonic() - started, 1)}
@@ -385,17 +502,21 @@ def main() -> None:
             entry: dict = {"method": method, "target_quads": quads}
             started = time.monotonic()
             try:
+                raw = folder / "raw.obj"
                 if method == "lcqremesh":
                     subprocess.run([sys.executable, "-m", "lcqremesh", str(prepared), "--field", "autoremesher",
                                     "-o", str(folder), "--quads", str(quads), "--set", f"workers={args.workers}"],
                                    check=True)
-                    result = folder / "quads.obj"
+                    (folder / "quads.obj").replace(raw)
                     entry["symmetry"] = json.loads((folder / "report.json").read_text()).get("symmetry")
                 else:
-                    vertices, faces = quadriflow(light_vertices, light_tris, quads, args.seed)
-                    result = folder / "quads.obj"
-                    write_obj(result, vertices, faces)
+                    # the very file LCQRemesh reads (OBJ numbers are rounded), so both get identical input
+                    vertices, faces = quadriflow(*read_polygons(prepared), quads, args.seed)
+                    write_obj(raw, vertices, faces)
                 entry["seconds"] = round(time.monotonic() - started, 1)
+                vertices, faces, entry["doublets_removed"] = remove_doublets(*read_polygons(raw))
+                result = folder / "quads.obj"
+                write_obj(result, vertices, faces)
                 entry.update(measure(result, closed_query, closed_points, height, args.samples, args.seed))
                 entry["render"] = str(render(result, folder / "loops"))
             except (subprocess.CalledProcessError, RuntimeError) as error:
