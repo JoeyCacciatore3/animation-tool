@@ -15,7 +15,10 @@ export { SPRING_DEFAULTS, SPRING_MAX_FRAME_S, SPRING_RATE, SpringChain } from ".
 export type { ChainRoot, SpringJoint, SpringParams, WorldCollider } from "./spring.ts";
 export type { Quat, Vec3 } from "./rotation.ts";
 export { IDENTITY, forwardKinematics, skeletonProblems } from "./skeleton.ts";
-export { readGlb, skeletonFromGltf } from "./gltf.ts";
+export { animationsFromGltf, readGlb, skeletonFromGltf } from "./gltf.ts";
+export type { GltfAnimation, GltfChannel } from "./gltf.ts";
+export { retargetClip } from "./retarget.ts";
+export type { RetargetReport } from "./retarget.ts";
 export type { Joint, Pose, Skeleton, Transform } from "./skeleton.ts";
 export {
   PROJECT_FORMAT,

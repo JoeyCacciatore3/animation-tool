@@ -23,6 +23,9 @@ export type Clip = {
   /** A looping clip's frame `frames` is its frame 0 again: the last key leads on into the first. */
   readonly loop: boolean;
   readonly tracks: { readonly [joint: string]: Track };
+  /** Where the clip's base came from when it isn't ours: file, clip name and licence, shown with it (README: borrowed
+   * clips are labelled and replaced by our own over time). */
+  readonly source?: { readonly file: string; readonly clip: string; readonly licence: string };
 };
 
 type Numbers = readonly number[];

@@ -39,6 +39,7 @@ export class Timeline {
   #bar = h("input", { type: "range", min: "0", step: "1", "aria-label": "Frame" });
   #marks = h("div", { class: "marks", "aria-hidden": "true" });
   #frameLabel = h("span", { class: "frame" });
+  #sourceLabel = h("p", { class: "test-only", role: "note" });
   #playButton = h("button", { type: "button", "aria-keyshortcuts": "Space" }, "Play");
   #length = h("input", { type: "number", min: "1", step: "1", "aria-label": "Clip length in frames" });
   #loop = h("input", { type: "checkbox", "aria-label": "Loop the clip" });
@@ -73,6 +74,7 @@ export class Timeline {
       ),
     );
     this.#withClip.append(
+      this.#sourceLabel,
       h("div", { class: "row" }, this.#frameLabel),
       h("div", { class: "track" }, this.#bar, this.#marks),
       h(
@@ -135,6 +137,10 @@ export class Timeline {
     }
     this.#bar.max = String(clip.frames);
     if (this.#playing === null) this.#bar.value = String(project.frame);
+    this.#sourceLabel.hidden = !clip.source;
+    this.#sourceLabel.textContent = clip.source
+      ? `Borrowed base: ${clip.source.clip} from ${clip.source.file} — ${clip.source.licence}`
+      : "";
     this.#length.value = String(clip.frames);
     this.#loop.checked = clip.loop;
     this.#label(clip, this.#playing ?? project.frame);

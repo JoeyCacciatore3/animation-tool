@@ -39,7 +39,14 @@ eye"); both work through the same commands ("both worlds").
 
 ## 4. The agent's side — making the base ⚠
 Our own clips are the goal; Quaternius's Universal Animation Library may serve as a clip's starting base, labelled and
-replaced over time (README, Joey 2026-12-13). Our own from: video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
+replaced over time (README, Joey 2026-12-13). **Import built 2026-12-13** (`core/src/retarget.ts`,
+`tools/import_clip.ts`, checked by `tools/check_clip.ts`): joints matched by name in any case; each joint's world-space
+turn from the source's rest, given to our bone after aligning it to point where the source's rest bone points (a
+T-pose source onto our A-pose, different local axes); the hips' travel scaled by hip height; keys where the source's are,
+on the 60 Hz clock; a loop's duplicate last key dropped. Written as a project in the data folder, the clip labelled with
+its source and licence (shown in the Clip panel). Quaternius `Walk_Loop` on all five bodies: every bone within 0.0006°
+of the source's, toes 2–12 mm above the ground at their lowest (rest 8–10 mm), hands ≥ 20 cm from the spine line.
+`node tools/import_clip.ts SOURCE.glb CLIP human-base-<body> PROJECT --licence "…"`. Our own from: video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
 §3b); procedural motion (two-pose stride by distance, springs — §2); retargeting between our own families by chains
 (§1); later, our own capture (FreeMoCap with MediaPipe, after a test) and a pose model trained on our own clips
 (§3f). Mesh2Motion's library is studied for rigs and timing, never imported (`~/Desktop/mesh2motion-library`).

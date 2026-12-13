@@ -144,6 +144,78 @@ function indexList(value: unknown, count: number, what: string): readonly number
   return value;
 }
 
+/** One sampled channel of a glTF animation: key times in seconds and a value per key (4 numbers for rotation, 3 for
+ * translation), with the sampler's interpolation. */
+export type GltfChannel = {
+  readonly node: number;
+  readonly path: "rotation" | "translation";
+  readonly interpolation: string;
+  readonly times: readonly number[];
+  readonly values: readonly (readonly number[])[];
+};
+
+export type GltfAnimation = { readonly name: string; readonly channels: readonly GltfChannel[] };
+
+const FLOAT = 5126; // glTF componentType for 32-bit floats
+const COMPONENTS: { readonly [type: string]: number } = { SCALAR: 1, VEC3: 3, VEC4: 4 };
+
+/** The values of a float accessor, one list per element (glTF "Accessors": byteStride, byteOffset). */
+function accessorValues(json: { readonly [key: string]: unknown }, bin: Uint8Array, index: unknown): number[][] {
+  const accessors = Array.isArray(json["accessors"]) ? json["accessors"] : [];
+  const views = Array.isArray(json["bufferViews"]) ? json["bufferViews"] : [];
+  const acc: unknown = typeof index === "number" ? accessors[index] : undefined;
+  if (!isRecord(acc)) throw new Error(`accessor ${String(index)} is missing`);
+  if (acc["sparse"] !== undefined)
+    throw new Error(`accessor ${String(index)} is sparse, which this reader doesn't read`);
+  if (acc["componentType"] !== FLOAT) throw new Error(`accessor ${String(index)} is not 32-bit floats`);
+  const size = typeof acc["type"] === "string" ? COMPONENTS[acc["type"]] : undefined;
+  const count = acc["count"];
+  const view: unknown = typeof acc["bufferView"] === "number" ? views[acc["bufferView"]] : undefined;
+  if (!size || typeof count !== "number" || !isRecord(view)) throw new Error(`accessor ${String(index)} can't be read`);
+  const offset = Number(view["byteOffset"] ?? 0) + Number(acc["byteOffset"] ?? 0);
+  const stride = typeof view["byteStride"] === "number" ? view["byteStride"] : size * 4;
+  const data = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+  const out: number[][] = [];
+  for (let i = 0; i < count; i += 1) {
+    const element: number[] = [];
+    for (let c = 0; c < size; c += 1) element.push(data.getFloat32(offset + i * stride + c * 4, true));
+    out.push(element);
+  }
+  return out;
+}
+
+/** Every animation of a glTF document, its rotation and translation channels read out (scale and morph weights are
+ * left: our clips key rotations, and positions of joints that travel). */
+export function animationsFromGltf(glb: Glb): GltfAnimation[] {
+  const json = glb.json;
+  if (!isRecord(json)) throw new Error("the model's glTF is not an object");
+  if (!glb.bin) throw new Error("the .glb has no binary chunk to read animations from");
+  const bin = glb.bin;
+  const animations = Array.isArray(json["animations"]) ? json["animations"] : [];
+  return animations.map((anim: unknown, a) => {
+    if (!isRecord(anim) || !Array.isArray(anim["channels"]) || !Array.isArray(anim["samplers"]))
+      throw new Error(`animation ${a} has no channels or samplers`);
+    const samplers: unknown[] = anim["samplers"];
+    const channels: GltfChannel[] = [];
+    for (const channel of anim["channels"]) {
+      const target = isRecord(channel) ? channel["target"] : undefined;
+      if (!isRecord(channel) || !isRecord(target)) throw new Error(`animation ${a} has a channel without a target`);
+      const path = target["path"];
+      if (path !== "rotation" && path !== "translation") continue;
+      const sampler: unknown = typeof channel["sampler"] === "number" ? samplers[channel["sampler"]] : undefined;
+      if (!isRecord(sampler) || typeof target["node"] !== "number") throw new Error(`animation ${a} has a bad channel`);
+      channels.push({
+        node: target["node"],
+        path,
+        interpolation: typeof sampler["interpolation"] === "string" ? sampler["interpolation"] : "LINEAR",
+        times: accessorValues(json, bin, sampler["input"]).map((t) => t[0] ?? 0),
+        values: accessorValues(json, bin, sampler["output"]),
+      });
+    }
+    return { name: typeof anim["name"] === "string" ? anim["name"] : `animation ${a}`, channels };
+  });
+}
+
 /** The skeleton of a glTF document: every node a skin names as a joint, in the order a depth-first walk of the
  * scene meets them (so parents come first), each parented to the nearest joint above it. The scene walked is the one
  * the file names as its scene, else the first — the one three.js's loader shows. */

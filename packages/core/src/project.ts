@@ -192,7 +192,19 @@ export function readClip(value: unknown, skeleton: Skeleton | null): Clip {
         : readKeys(track["translation"], `${joint}'s translation`, readTranslation);
     tracks[joint] = { ...(rotation ? { rotation } : {}), ...(translation ? { translation } : {}) };
   }
-  const clip: Clip = { frames, loop, tracks };
+  const src = value["source"];
+  let source: Clip["source"];
+  if (src !== undefined) {
+    if (
+      !isRecord(src) ||
+      typeof src["file"] !== "string" ||
+      typeof src["clip"] !== "string" ||
+      typeof src["licence"] !== "string"
+    )
+      throw new Error("the clip's source needs file, clip and licence");
+    source = { file: src["file"], clip: src["clip"], licence: src["licence"] };
+  }
+  const clip: Clip = source ? { frames, loop, tracks, source } : { frames, loop, tracks };
   const problems = clipProblems(clip);
   if (problems.length > 0) throw new Error(problems.join("; "));
   return clip;
