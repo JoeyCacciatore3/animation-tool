@@ -56,6 +56,8 @@ export class Viewport {
   #dots: Mesh[] = [];
   #bones: ReadonlyMap<string, Bone> = new Map();
   #picked: string | null = null;
+  #onFrame: ((seconds: number) => void) | null = null;
+  #lastFrame: number | null = null;
 
   constructor(host: HTMLElement, events: ViewportEvents) {
     this.#scene.background = new Color(0x1d2024);
@@ -120,7 +122,10 @@ export class Viewport {
     this.#scene.environment = pmrem.fromScene(room, ENVIRONMENT_SIGMA).texture;
     room.dispose();
     pmrem.dispose();
-    await this.#renderer.setAnimationLoop(() => {
+    await this.#renderer.setAnimationLoop((now: number) => {
+      const seconds = this.#lastFrame === null ? 0 : (now - this.#lastFrame) / 1000;
+      this.#lastFrame = now;
+      this.#onFrame?.(seconds);
       this.#orbit.update();
       this.#placeDots();
       this.#renderer.render(this.#scene, this.#camera);
@@ -178,6 +183,11 @@ export class Viewport {
     const bone = joint === null ? undefined : this.#bones.get(joint);
     if (bone) this.#gizmo.attach(bone);
     else this.#gizmo.detach();
+  }
+
+  /** Called before each drawn frame with the seconds since the last one (what moves by itself, such as springs). */
+  onFrame(callback: ((seconds: number) => void) | null): void {
+    this.#onFrame = callback;
   }
 
   get picked(): string | null {

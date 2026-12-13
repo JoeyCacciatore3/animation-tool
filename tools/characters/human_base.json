@@ -63,6 +63,8 @@
   "hair": {
     "note": "Our own hairstyles (build_human_base_hair.py), decided once on the template: the crop is the scalp's own faces above a hairline made into one closed solid on 'head' — thickest on top, tapering to nothing at the rim so the hairline can't show steps; a tail adds a tapered tube on a chain of joints under 'head'. Hairline heights, thickness, taper and the tail's size are design placeholders judged on renders; the back height clears the ears (a lower one put hair on the ear tops, 2026-12-13). Spring settings (VRMC_springBone 1.0 names) are stored for the runtime and tuned when the springs run (piece 3).",
     "clearance_m": 0.001,
+    "collider_samples": 24,
+    "collider_samples_note": "Points along a collider's bone and directions round it at which its inscribed radius is measured — sampling density, not a gate.",
     "colour_srgb": [0.16, 0.11, 0.08],
     "styles": {
       "crop": {

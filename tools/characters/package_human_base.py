@@ -116,11 +116,12 @@ written = [package(b) for b in bodies]
 check = subprocess.run(["node", str(HERE / "check_package.ts"), *map(str, written)], cwd=REPO)
 if check.returncode != 0:
     fail("the app's reader refused a package (see above)")
-# The app's dressing code on the real packages: each piece bound to the body deforms as on its own skeleton.
+# The app's own code on the real packages: each piece bound to the body deforms as on its own skeleton, and each
+# spring rests at rest, swings, stays out of the body and settles.
 load_test = subprocess.run(
-    ["pnpm", "exec", "vitest", "run", "packages/app/src/dress.packages.test.ts"],
+    ["pnpm", "exec", "vitest", "run", "packages/app/src/dress.packages.test.ts", "packages/app/src/springs.packages.test.ts"],
     cwd=REPO,
     env={**os.environ, "ANIM_PACKAGES": str(PACKAGES)},
 )
 if load_test.returncode != 0:
-    fail("a piece bound to its body does not deform as on its own skeleton (see above)")
+    fail("the app's dressing or springs failed on a real package (see above)")

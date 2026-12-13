@@ -141,7 +141,26 @@ a red "TEST ONLY — never for a game" note. Gates: the build now also checks ea
 triangulation, the one the glTF exporter writes); **the load test** (`dress.packages.test.ts`, run by the packager on
 every package): each piece bound to its body deforms as on its own skeleton under a pose bending shoulders, elbows,
 neck, spine and the hair chain — 20 of 20 within 1e-5 m; with the binding planted wrong, all 20 fail by 19–42 cm.
-Not yet: export refusing test-only pieces (export arrives with build step 2c); the hair chain stays at rest until 3c.
+Not yet: export refusing test-only pieces (export arrives with build step 2c).
+**3c built 2026-12-13 — springs running.** Core `../../packages/core/src/spring.ts`: VRMC_springBone 1.0's reference
+algorithm on a whole chain, root to tip, at a fixed 60 steps a second (a frame longer than 0.25 s is cut to it), time
+counted in steps so rounding can't drop one. Two departures from the spec's non-normative pseudocode, each measured:
+its capsule code reads `delta` before setting it (set first here); and its single push-then-length-correction left a
+tail pressed into the body 0.7–2 cm inside a collider when the joint sits on the collider's surface (a hair root on
+the scalp) — the pair is repeated, at most 16 rounds (8 left 0.24 mm, 16 left 0.0014 mm, more changed nothing).
+Starting settings where a package has null: three-vrm's defaults (stiffness 1, gravity 0, drag 0.4, hit radius 0;
+`pixiv/three-vrm`, MIT) — to tune by eye. App `spring-rig.ts`: the body's colliders as offsets on their joints, the
+chain stepped each frame from where its parent joint is. **Colliders are inscribed in the skin** (build: rays from 1 m
+outside, aimed across the bone, first hit is the outer skin): the chest capsule sized by the median skin distance
+(13–16 cm; the torso is wider than deep) held every test tail 7.6–9.9 cm inside it at rest, swinging 23–45° with
+nothing moving; inscribed, the capsules measure 2.0–4.6 cm (neck) and 3.5–4.0 cm (chest). Gates on real packages
+(`springs.packages.test.ts`, run by the packager): with no colliders the rest pose holds to float precision; no tail
+starts inside a collider; after a 40° turn and a 50° tip of the head the tail swings and settles back within 0.01 rad;
+pressed into the body (a push of twice the stiffness toward the front) it stays out — and the same press without
+collisions must go 1 cm+ in, the built-in control (a head turn alone never reached a collider: with collisions off
+it still passed). **Open:** on the male body the pressed tail wedges between the head sphere and the neck capsule at
+the nape, 3.4 mm in — alternating pushes don't resolve a wedge; colliders shaped for the nape will. With gravity 0 the
+test tail stands off the head like a stiff antenna; gravity and the rest are look settings for Joey to tune by eye.
 
 **Piece 2b built 2026-12-13 — two hairstyles of our own** (`../../tools/characters/build_human_base_hair.py`,
 settings under `hair` in `human_base.json`): `crop`, the head's surface above a hairline made into one closed solid,

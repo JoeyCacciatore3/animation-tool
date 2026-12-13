@@ -21,7 +21,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 
@@ -248,16 +248,32 @@ body_joints, _ = joints_of((OUT / "human-base.glb").read_bytes())
 body_sha = hashlib.sha256((OUT / "human-base.glb").read_bytes()).hexdigest()
 
 # --- The body's colliders, measured: the head as a sphere fitted to the scalp; neck and chest as capsules on their
-# bones, radius the median distance from the bone of the skin weighted mostly to it.
-def median_radius(bone: str, a: Vector, b: Vector) -> float:
-    g = body.vertex_groups[bone].index
-    ab = b - a
-    ds = []
-    for v in mesh.vertices:
-        if any(x.group == g and x.weight >= 0.5 for x in v.groups):
-            t = max(0.0, min(1.0, (v.co - a).dot(ab) / ab.length_squared))
-            ds.append((v.co - (a + ab * t)).length)
-    return float(np.median(ds))
+# bones, each inscribed in the skin. A collider standing out of the skin holds a resting spring off the body: the chest
+# capsule sized by the median skin distance (13–16 cm — the torso is wider than deep) had every test tail 7.6–9.9 cm
+# inside it at rest, swinging 23–45° with nothing moving (2026-12-13).
+SKIN_TREE = BVHTree.FromPolygons([v.co for v in mesh.vertices], [list(mesh.polygons[f].vertices) for f in skin_faces(mesh)])
+RAY_FROM_M = 1.0  # rays start this far out: past any part of the body, so their first hit is the outer skin
+
+
+def inscribed_radius(a: Vector, b: Vector) -> float:
+    """The distance from segment a–b to the nearest outer skin across it: rays from far outside, aimed at points along
+    the segment from every side, hit the outer skin first (a mouth or eye cavity inside can't count). Sampled at
+    HAIR['collider_samples'] points along it and as many directions round it."""
+    axis = (b - a).normalized()
+    side = axis.orthogonal().normalized()
+    n = HAIR["collider_samples"]
+    nearest = math.inf
+    for i in range(n):
+        p = a.lerp(b, (i + 0.5) / n)
+        for k in range(n):
+            d = side.copy()
+            d.rotate(Matrix.Rotation(2 * math.pi * k / n, 3, axis))
+            hit, *_ = SKIN_TREE.ray_cast(p + d * RAY_FROM_M, -d)
+            if hit is not None:
+                nearest = min(nearest, (hit - p).length)
+    if not math.isfinite(nearest):
+        fail("no ray reached the skin round a collider's bone")
+    return nearest
 
 
 def scalp_sphere(faces: list[list]) -> tuple[Vector, float]:
@@ -274,9 +290,9 @@ head_centre, head_radius = scalp_sphere(max(scalps.values(), key=len))
 colliders = {
     "head": {"sphere": {"centre": list(head_centre), "radius": head_radius}},
     "neck_01": {"capsule": {"from": list(bones["neck_01"].head_local), "to": list(bones["head"].head_local),
-                            "radius": median_radius("neck_01", bones["neck_01"].head_local, bones["head"].head_local)}},
+                            "radius": inscribed_radius(bones["neck_01"].head_local, bones["head"].head_local)}},
     "spine_03": {"capsule": {"from": list(bones["spine_03"].head_local), "to": list(bones["neck_01"].head_local),
-                             "radius": median_radius("spine_03", bones["spine_03"].head_local, bones["neck_01"].head_local)}},
+                             "radius": inscribed_radius(bones["spine_03"].head_local, bones["neck_01"].head_local)}},
 }
 (OUT / "colliders.json").write_text(json.dumps({"space": "rest, armature (metres, Z up)", "colliders": colliders}, indent=2) + "\n")
 metrics["colliders_radius_m"] = {k: round(next(iter(v.values()))["radius"], 4) for k, v in colliders.items()}

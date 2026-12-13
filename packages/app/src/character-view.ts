@@ -8,15 +8,31 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { loadMask, loadPackage, loadPackageFile } from "./api.ts";
 import { bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { bindPiece, hideUnder, setShapes, skinMesh, type MaskPixels } from "./dress.ts";
+import {
+  jointColliders,
+  resetSpring,
+  springRig,
+  stepSpring,
+  type JointCollider,
+  type SpringRig,
+} from "./spring-rig.ts";
 import type { Viewport } from "./viewport.ts";
 
-type LoadedPiece = { readonly meshes: readonly SkinnedMesh[]; readonly mask: MaskPixels | null };
+type LoadedPiece = {
+  readonly meshes: readonly SkinnedMesh[];
+  readonly mask: MaskPixels | null;
+  readonly spring: SpringRig | null;
+  /** Worn on the last draw: a spring put back on starts from rest. */
+  worn: boolean;
+};
 
 type Shown = {
   readonly name: string;
   readonly pkg: CharacterPackage;
   readonly scene: Object3D;
   readonly bound: BoundSkeleton;
+  /** The body's colliders on its bones, measured when it loaded at rest. */
+  readonly colliders: readonly JointCollider[];
   readonly pieces: Map<string, LoadedPiece>;
   /** The worn pieces whose masks the skin is cut by now, so it is cut again only when they change. */
   maskedBy: string;
@@ -45,6 +61,10 @@ export class CharacterView {
     this.#viewport = viewport;
     this.#redraw = redraw;
     this.#fail = fail;
+    viewport.onFrame((seconds) => {
+      for (const piece of this.#shown?.pieces.values() ?? [])
+        if (piece.worn && piece.spring) stepSpring(piece.spring, seconds);
+    });
   }
 
   /** The open package's manifest, once loaded. */
@@ -69,7 +89,8 @@ export class CharacterView {
         return () => {
           if (this.#want !== character.package) return;
           this.#viewport.show(scene, bound.bones);
-          this.#shown = { name: character.package, pkg, scene, bound, pieces: new Map(), maskedBy: "" };
+          const colliders = jointColliders(pkg.colliders, bound.bones);
+          this.#shown = { name: character.package, pkg, scene, bound, colliders, pieces: new Map(), maskedBy: "" };
         };
       });
       return null;
@@ -77,15 +98,20 @@ export class CharacterView {
     const worn = new Set(Object.values(character.worn));
     for (const piece of shown.pkg.pieces) {
       const loaded = shown.pieces.get(piece.name);
-      if (loaded) for (const mesh of loaded.meshes) mesh.visible = worn.has(piece.name);
-      else if (worn.has(piece.name))
+      if (loaded) {
+        const now = worn.has(piece.name);
+        if (now && !loaded.worn && loaded.spring) resetSpring(loaded.spring);
+        loaded.worn = now;
+        for (const mesh of loaded.meshes) mesh.visible = now;
+      } else if (worn.has(piece.name))
         this.#load(`piece:${shown.name}/${piece.name}`, async () => {
           const { scene, bound } = await loadScene(shown.name, piece.file);
           const mask = piece.hideMask ? await loadMask(shown.name, piece.hideMask) : null;
           return () => {
             if (this.#shown !== shown) return;
             const meshes = bindPiece(piece, scene, bound.bones, shown.scene, shown.bound.bones);
-            shown.pieces.set(piece.name, { meshes, mask });
+            const spring = springRig(piece, bound.bones, shown.colliders);
+            shown.pieces.set(piece.name, { meshes, mask, spring, worn: false });
           };
         });
     }

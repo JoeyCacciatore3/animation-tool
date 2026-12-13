@@ -45,7 +45,7 @@ export function quatMul(a: Quat, b: Quat): Quat {
 }
 
 /** The opposite rotation of the unit quaternion `q`. */
-function quatInverse(q: Quat): Quat {
+export function quatInverse(q: Quat): Quat {
   return [-q[0], -q[1], -q[2], q[3]];
 }
 
@@ -76,6 +76,23 @@ export function quatRotate(q: Quat, v: Vec3): Vec3 {
     v[1] + 2 * (w * cy + z * cx - x * cz),
     v[2] + 2 * (w * cz + x * cy - y * cx),
   ];
+}
+
+/** The shortest rotation turning unit vector `from` onto unit vector `to`. Opposite vectors have no single shortest
+ * turn: a half turn about an axis across `from` is returned. */
+export function quatFromTo(from: Vec3, to: Vec3): Quat {
+  const r = from[0] * to[0] + from[1] * to[1] + from[2] * to[2] + 1;
+  if (r < SMALL) {
+    // Half turn: about whichever axis lies across `from`, built from its smaller components.
+    const axis: Vec3 = Math.abs(from[0]) > Math.abs(from[2]) ? [-from[1], from[0], 0] : [0, -from[2], from[1]];
+    return quatNormalize([axis[0], axis[1], axis[2], 0]) ?? [0, 0, 0, 1];
+  }
+  const cross: Vec3 = [
+    from[1] * to[2] - from[2] * to[1],
+    from[2] * to[0] - from[0] * to[2],
+    from[0] * to[1] - from[1] * to[0],
+  ];
+  return quatNormalize([cross[0], cross[1], cross[2], r]) ?? [0, 0, 0, 1];
 }
 
 /** The rotation as an axis scaled by its full angle in radians — the form for angular velocity and joint limits. */

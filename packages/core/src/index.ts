@@ -3,12 +3,16 @@ export {
   fromScaledAngleAxis,
   quatAbs,
   quatExp,
+  quatFromTo,
+  quatInverse,
   quatLog,
   quatMul,
   quatNormalize,
   quatRotate,
   toScaledAngleAxis,
 } from "./rotation.ts";
+export { SPRING_DEFAULTS, SPRING_MAX_FRAME_S, SPRING_RATE, SpringChain } from "./spring.ts";
+export type { ChainRoot, SpringJoint, SpringParams, WorldCollider } from "./spring.ts";
 export type { Quat, Vec3 } from "./rotation.ts";
 export { IDENTITY, forwardKinematics, skeletonProblems } from "./skeleton.ts";
 export { readGlb, skeletonFromGltf } from "./gltf.ts";
