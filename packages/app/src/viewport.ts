@@ -1,17 +1,18 @@
-// The 3D view: the model, a dot on every joint to pick it by (pinned ones in their own colour), and a gizmo on the
-// picked joint — rotate, or move: a handle at the joint dragged to a point the limb reaches for. The view only shows
-// and previews — while a drag lasts it reports each change for the page to preview, and its end hands the result to
-// a command (docs/DESIGN.md §2, §6 step 2e); what the bones show after that comes from the project, never the drag.
+// The 3D view: the model, a dot on every joint to pick it by, and — once a joint is picked — only that joint, with a
+// soft glow, and the joints pinned (Joey, 2026-12-13: "it should just show that point … so you can focus"). Nothing is
+// dragged in the view: the posing pad beside it moves the joint (docs/DESIGN.md §5a); the view shows a faint arrow for
+// the pad button pointed at, and tells the pad which ways the camera looks, for its free drag. What the bones show
+// comes from the project, or a preview of a step the page is holding.
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
+  ArrowHelper,
   Box3,
   Color,
   GridHelper,
+  Material,
   Mesh,
   MeshBasicMaterial,
-  Object3D,
   PMREMGenerator,
   PerspectiveCamera,
   Quaternion,
@@ -23,11 +24,16 @@ import {
   Vector3,
   WebGPURenderer,
   type Bone,
+  type Object3D,
 } from "three/webgpu";
 
 /** A dot's radius as a share of the model's height. STARTING VALUE — big enough to click, small enough not to hide
  * the joints next to it, judged by eye. */
 const DOT_SHARE = 0.012;
+/** The glow round the picked joint, as a multiple of a dot's radius, and how opaque it is. STARTING VALUES, by eye. */
+const GLOW = { scale: 2.6, opacity: 0.3 };
+/** The hint arrow's length as a share of the model's height. STARTING VALUE, by eye. */
+const ARROW_SHARE = 0.14;
 /** A press that moves less than this many pixels before release is a click (pick a joint), not an orbit. */
 const CLICK_PX = 4;
 const DOT_COLOR = new Color(0x9aa3ad);
@@ -37,18 +43,16 @@ const PINNED_COLOR = new Color(0x4fa3e0);
  * with. Even, neutral light from every side, so a body's form, twist and skin bending read from any angle. */
 const ENVIRONMENT_SIGMA = 0.04;
 
-export type GizmoMode = "rotate" | "move";
+type Vec = [number, number, number];
 
-type Rotation = [number, number, number, number];
-type Point = [number, number, number];
-
-export type ViewportEvents = {
-  /** A joint was clicked (null: empty space). */
-  onPick: (joint: string | null) => void;
-  /** A rotate drag turned the joint to a new local rotation; `done` when the drag ended there. */
-  onRotate: (joint: string, rotation: Rotation, done: boolean) => void;
-  /** A move drag put the handle at a point in the model's space; `done` when the drag ended there. */
-  onReach: (joint: string, point: Point, done: boolean) => void;
+/** The camera's ways at the picked joint, in the model's space: what the pad's free drag turns the mouse into. */
+export type ViewAxes = {
+  readonly right: Vec;
+  readonly up: Vec;
+  /** From the joint toward the camera. */
+  readonly toViewer: Vec;
+  /** The model-space distance one screen pixel covers at the joint's depth. */
+  readonly metresPerPixel: number;
 };
 
 export class Viewport {
@@ -56,25 +60,26 @@ export class Viewport {
   readonly #camera = new PerspectiveCamera(40, 1, 0.01, 1000);
   readonly #renderer = new WebGPURenderer({ antialias: true });
   readonly #orbit: OrbitControls;
-  readonly #gizmo: TransformControls;
   readonly #raycaster = new Raycaster();
   readonly #dotMaterial = new MeshBasicMaterial({ color: DOT_COLOR, depthTest: false });
   readonly #pickedMaterial = new MeshBasicMaterial({ color: PICKED_COLOR, depthTest: false });
   readonly #pinnedMaterial = new MeshBasicMaterial({ color: PINNED_COLOR, depthTest: false });
-  /** What the move gizmo drags: a point at the picked joint, so the bone itself only moves as the pose says. */
-  readonly #handle = new Object3D();
-  #mode: GizmoMode = "rotate";
+  readonly #glow = new Mesh(
+    new SphereGeometry(1, 24, 16),
+    new MeshBasicMaterial({ color: PICKED_COLOR, transparent: true, opacity: GLOW.opacity, depthTest: false }),
+  );
+  #arrow: ArrowHelper | null = null;
   #pinned: ReadonlySet<string> = new Set();
-  #dragging = false;
   #model: Object3D | null = null;
   #helper: SkeletonHelper | null = null;
   #dots: Mesh[] = [];
   #bones: ReadonlyMap<string, Bone> = new Map();
   #picked: string | null = null;
+  #height = 1;
   #onFrame: ((seconds: number) => void)[] = [];
   #lastFrame: number | null = null;
 
-  constructor(host: HTMLElement, events: ViewportEvents) {
+  constructor(host: HTMLElement, onPick: (joint: string | null) => void) {
     this.#scene.background = new Color(0x1d2024);
     // A 10 m floor in 1 m squares: room for a walk cycle's travel and a creature's body. Metres, Y up (glTF).
     this.#scene.add(new GridHelper(10, 10, 0x8a9099, 0x3a3f46));
@@ -84,58 +89,20 @@ export class Viewport {
 
     this.#orbit = new OrbitControls(this.#camera, this.#renderer.domElement);
     this.#orbit.target.set(0, 1, 0);
-
-    this.#scene.add(this.#handle);
-    this.#gizmo = new TransformControls(this.#camera, this.#renderer.domElement);
-    this.#gizmo.setMode("rotate");
-    this.#gizmo.setSpace("local");
-    this.#scene.add(this.#gizmo.getHelper());
-    const rotationAtStart = new Quaternion();
-    const handleAtStart = new Vector3();
-    // The joint's own name, held since the pick: a bone's name is three.js's renamed copy (`forearm.L` → `forearmL`).
-    const report = (done: boolean): void => {
-      const joint = this.#picked;
-      const object = this.#gizmo.object;
-      if (joint === null || !object) return;
-      if (this.#mode === "rotate") {
-        const q = object.quaternion;
-        // A press on the gizmo that turned nothing is not an edit.
-        if (done && q.equals(rotationAtStart)) return;
-        events.onRotate(joint, [q.x, q.y, q.z, q.w], done);
-      } else {
-        if (done && object.position.equals(handleAtStart)) return;
-        const p = this.#model ? this.#model.worldToLocal(object.position.clone()) : object.position.clone();
-        events.onReach(joint, [p.x, p.y, p.z], done);
-      }
-    };
-    this.#gizmo.addEventListener("dragging-changed", (event) => {
-      this.#orbit.enabled = !event.value;
-      this.#dragging = event.value === true;
-      const object = this.#gizmo.object;
-      if (!object) return;
-      if (event.value) {
-        rotationAtStart.copy(object.quaternion);
-        handleAtStart.copy(object.position);
-        return;
-      }
-      report(true);
-    });
-    this.#gizmo.addEventListener("objectChange", () => {
-      if (this.#dragging) report(false);
-    });
+    this.#glow.renderOrder = 9;
+    this.#glow.visible = false;
+    this.#scene.add(this.#glow);
 
     let down: Vector2 | null = null;
     const canvas = this.#renderer.domElement;
     canvas.addEventListener("pointerdown", (event) => {
-      // A press on a gizmo handle belongs to the gizmo, moved or not: the gizmo has already ended its drag by the time
-      // this sees the release, so the release alone can't tell.
-      down = this.#gizmo.axis === null ? new Vector2(event.clientX, event.clientY) : null;
+      down = new Vector2(event.clientX, event.clientY);
     });
     canvas.addEventListener("pointerup", (event) => {
       if (!down) return;
       const moved = down.distanceTo(new Vector2(event.clientX, event.clientY));
       down = null;
-      if (moved < CLICK_PX && event.button === 0) events.onPick(this.#pickAt(event));
+      if (moved < CLICK_PX && event.button === 0) onPick(this.#pickAt(event));
     });
 
     const resize = (): void => {
@@ -179,8 +146,10 @@ export class Viewport {
 
     const box = new Box3().setFromObject(model);
     const size = box.getSize(new Vector3());
-    const height = Math.max(size.y, size.x, size.z, 0.01);
-    const geometry = new SphereGeometry(height * DOT_SHARE, 12, 8);
+    this.#height = Math.max(size.y, size.x, size.z, 0.01);
+    const radius = this.#height * DOT_SHARE;
+    const geometry = new SphereGeometry(radius, 12, 8);
+    this.#glow.scale.setScalar(radius * GLOW.scale);
     for (const name of bones.keys()) {
       const dot = new Mesh(geometry, this.#dotMaterial);
       dot.name = name;
@@ -191,12 +160,12 @@ export class Viewport {
     }
     const center = box.getCenter(new Vector3());
     this.#orbit.target.copy(center);
-    this.#camera.position.copy(center).add(new Vector3(height * 0.9, height * 0.3, height * 1.6));
+    this.#camera.position.copy(center).add(new Vector3(this.#height * 0.9, this.#height * 0.3, this.#height * 1.6));
     this.#orbit.update();
+    this.#focus();
   }
 
   clear(): void {
-    this.#gizmo.detach();
     if (this.#model) this.#scene.remove(this.#model);
     if (this.#helper) {
       this.#scene.remove(this.#helper);
@@ -209,52 +178,73 @@ export class Viewport {
     this.#model = null;
     this.#helper = null;
     this.#picked = null;
+    this.hint(null, 0);
+    this.#focus();
   }
 
-  /** Marks `joint` as picked and puts the gizmo on it (null: none). */
+  /** Picks `joint` (null: none). With one picked, only it and the pinned joints show. */
   pick(joint: string | null): void {
     this.#picked = joint;
-    this.#colourDots();
-    this.#attach();
+    this.hint(null, 0);
+    this.#focus();
   }
 
-  /** Rotate turns the picked bone; move drags a handle at it, for the limb to reach. */
-  setMode(mode: GizmoMode): void {
-    if (this.#dragging) return;
-    this.#mode = mode;
-    this.#gizmo.setMode(mode === "rotate" ? "rotate" : "translate");
-    this.#gizmo.setSpace(mode === "rotate" ? "local" : "world");
-    this.#attach();
+  get picked(): string | null {
+    return this.#picked;
   }
 
-  get mode(): GizmoMode {
-    return this.#mode;
-  }
-
-  /** Shows these joints' dots in the pinned colour. */
+  /** Shows these joints' dots in the pinned colour; they stay in view when another joint is picked. */
   setPinned(joints: ReadonlySet<string>): void {
     this.#pinned = joints;
-    this.#colourDots();
+    this.#focus();
   }
 
-  #colourDots(): void {
-    for (const d of this.#dots)
-      d.material =
-        d.name === this.#picked
-          ? this.#pickedMaterial
-          : this.#pinned.has(d.name)
-            ? this.#pinnedMaterial
-            : this.#dotMaterial;
-  }
-
-  #attach(): void {
-    const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
-    if (!bone) this.#gizmo.detach();
-    else if (this.#mode === "rotate") this.#gizmo.attach(bone);
-    else {
-      bone.getWorldPosition(this.#handle.position);
-      this.#gizmo.attach(this.#handle);
+  /** A faint arrow at the picked joint pointing `direction` (model space), in `color`; null removes it. */
+  hint(direction: Vec | null, color: number): void {
+    if (this.#arrow) {
+      this.#scene.remove(this.#arrow);
+      this.#arrow.dispose();
+      this.#arrow = null;
     }
+    const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
+    if (!direction || !bone) return;
+    const dir = this.#toWorldDirection(direction);
+    const length = this.#height * ARROW_SHARE;
+    const arrow = new ArrowHelper(
+      dir,
+      bone.getWorldPosition(new Vector3()),
+      length,
+      color,
+      length * 0.3,
+      length * 0.18,
+    );
+    arrow.renderOrder = 11;
+    // Drawn over the body, like the dots: the arrow's line and head both.
+    arrow.traverse((part) => {
+      if ("material" in part && part.material instanceof Material) part.material.depthTest = false;
+    });
+    this.#arrow = arrow;
+    this.#scene.add(arrow);
+  }
+
+  /** The camera's right and up and the way to it, in model space, with the size of a pixel — at the picked joint, or
+   * at the point the camera orbits with none picked. */
+  viewAxes(): ViewAxes {
+    const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
+    const at = bone ? bone.getWorldPosition(new Vector3()) : this.#orbit.target.clone();
+    const camera = this.#camera;
+    const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const toViewer = camera.position.clone().sub(at);
+    const depth = toViewer.length();
+    const viewHeight = 2 * depth * Math.tan((camera.fov * Math.PI) / 360);
+    const pixels = Math.max(this.#renderer.domElement.clientHeight, 1);
+    const toModel = this.#modelRotation().invert();
+    const out = (v: Vector3): Vec => {
+      const m = v.clone().applyQuaternion(toModel);
+      return [m.x, m.y, m.z];
+    };
+    return { right: out(right), up: out(up), toViewer: out(toViewer.normalize()), metresPerPixel: viewHeight / pixels };
   }
 
   /** Adds a callback run before each drawn frame with the seconds since the last one (what moves by itself: playback,
@@ -263,17 +253,35 @@ export class Viewport {
     this.#onFrame.push(callback);
   }
 
-  get picked(): string | null {
-    return this.#picked;
+  #modelRotation(): Quaternion {
+    return this.#model ? this.#model.getWorldQuaternion(new Quaternion()) : new Quaternion();
+  }
+
+  #toWorldDirection(direction: Vec): Vector3 {
+    return new Vector3(...direction).applyQuaternion(this.#modelRotation()).normalize();
+  }
+
+  /** Which dots show and in what colour: every joint with none picked; else the picked one, glowing, and the pins. */
+  #focus(): void {
+    const focused = this.#picked !== null;
+    for (const d of this.#dots) {
+      const isPicked = d.name === this.#picked;
+      const isPinned = this.#pinned.has(d.name);
+      d.visible = !focused || isPicked || isPinned;
+      d.material = isPicked ? this.#pickedMaterial : isPinned ? this.#pinnedMaterial : this.#dotMaterial;
+    }
+    if (this.#helper) this.#helper.visible = !focused;
+    this.#glow.visible = focused && this.#bones.has(this.#picked ?? "");
   }
 
   #placeDots(): void {
-    for (const dot of this.#dots) this.#bones.get(dot.name)?.getWorldPosition(dot.position);
-    // The handle sits on its joint wherever the pose puts it, except while it is being dragged.
+    for (const dot of this.#dots) if (dot.visible) this.#bones.get(dot.name)?.getWorldPosition(dot.position);
     const bone = this.#picked === null ? undefined : this.#bones.get(this.#picked);
-    if (bone && this.#mode === "move" && !this.#dragging) bone.getWorldPosition(this.#handle.position);
+    if (bone) bone.getWorldPosition(this.#glow.position);
+    if (bone && this.#arrow) bone.getWorldPosition(this.#arrow.position);
   }
 
+  /** The joint under the pointer among the dots shown; null for empty space. */
   #pickAt(event: PointerEvent): string | null {
     const rect = this.#renderer.domElement.getBoundingClientRect();
     const ndc = new Vector2(
@@ -281,6 +289,7 @@ export class Viewport {
       -((event.clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.#raycaster.setFromCamera(ndc, this.#camera);
-    return this.#raycaster.intersectObjects(this.#dots, false)[0]?.object.name ?? null;
+    const shown = this.#dots.filter((d) => d.visible);
+    return this.#raycaster.intersectObjects(shown, false)[0]?.object.name ?? null;
   }
 }

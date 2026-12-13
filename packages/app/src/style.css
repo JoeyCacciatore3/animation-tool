@@ -45,30 +45,27 @@ body {
   height: 100%;
 }
 
-/* The frame: top bar, the side panels around the view, the status bar. The panel widths are the shell's (dragged). */
+/* The frame: top bar, the view with its panel, the status bar. The panel's width is the shell's (dragged). */
 body {
   display: grid;
   grid-template:
-    "top top top" 40px
-    "left view right" 1fr
-    "status status status" 26px
-    / var(--left-width, 232px) 1fr var(--right-width, 288px);
+    "top top" 40px
+    "view right" 1fr
+    "status status" 26px
+    / 1fr var(--right-width, 288px);
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
 }
 
-/* A workspace shows only what its task needs; the Character workspace has no skeleton panel. */
+/* A workspace shows only what its task needs. */
 body[data-workspace="character"] [data-for]:not([data-for~="character"]),
 body[data-workspace="pose"] [data-for]:not([data-for~="pose"]),
 body[data-workspace="animate"] [data-for]:not([data-for~="animate"]) {
   display: none;
 }
-body[data-workspace="character"] {
-  grid-template-columns: 0 1fr var(--right-width, 288px);
-}
 body[data-panels="hidden"] {
-  grid-template-columns: 0 1fr 0;
+  grid-template-columns: 1fr 0;
 }
 body[data-panels="hidden"] .side {
   display: none;
@@ -193,27 +190,18 @@ kbd {
   overflow-y: auto;
   background: var(--panel);
 }
-.left {
-  grid-area: left;
-  border-right: 1px solid var(--border);
-}
 .right {
   grid-area: right;
   border-left: 1px solid var(--border);
 }
-/* The edge a panel is resized by: wide enough to grab, drawn only when pointed at or focused. */
+/* The edge the panel is resized by: wide enough to grab, drawn only when pointed at or focused. */
 .resizer {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: -3px;
   width: 6px;
   cursor: col-resize;
-}
-.left .resizer {
-  right: -3px;
-}
-.right .resizer {
-  left: -3px;
 }
 .resizer:hover,
 .resizer:focus-visible {
@@ -303,35 +291,134 @@ select:disabled {
   outline-offset: 1px;
 }
 
-/* —— Skeleton —— */
-/* The list takes the panel's height and scrolls within it. */
-.joints {
-  flex: 1 1 0;
-  min-height: 8rem;
+/* —— Joint and pad —— */
+.joint-name {
   margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
+  font-size: 15px;
+  font-weight: 600;
 }
-.joints button {
-  width: 100%;
-  min-height: 24px;
+.joint-name:empty {
+  display: none;
+}
+/* A row of choices, one pressed (Rotate or Move; the step). */
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.seg button {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
   border: 0;
-  border-radius: 0;
   background: transparent;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--muted);
 }
-.joints button.picked {
+.seg button[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--text);
+}
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+/* The twist buttons: half circles over the cross, one each way. */
+.pad-twist {
+  display: flex;
+  gap: 8px;
+}
+.pad-twist .pad-b {
+  display: grid;
+  place-items: center;
+  flex: 0 0 64px;
+  height: 32px;
   color: var(--accent);
-  background: rgb(224 160 58 / 0.13);
-  box-shadow: inset 2px 0 var(--accent);
+  font-size: 16px;
 }
-.pin-mark {
-  color: var(--pin);
-  font-size: 10px;
+.pad-twist .pad-b:first-child {
+  border-radius: 32px 32px 6px 20px;
+}
+.pad-twist .pad-b:last-child {
+  border-radius: 32px 32px 20px 6px;
+}
+.pad-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-auto-rows: 44px;
+  gap: 4px;
+}
+.pad-b {
+  min-height: 0;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 16px;
+  touch-action: none;
+}
+.pad-free {
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 12px;
+}
+.pad-depth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-depth .pad-b {
+  width: 64px;
+  height: 40px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pad-b:disabled {
+  opacity: 0.3;
+}
+.pad-say {
+  min-height: 2.8em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The figure in the view's corner: which way the character faces, and where its own left is. */
+.legend {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgb(29 32 36 / 0.9);
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+.legend[hidden] {
+  display: none;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend-side {
+  color: #e5534b;
+  font-weight: 700;
 }
 
 .info {

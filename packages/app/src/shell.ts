@@ -1,6 +1,7 @@
 // The window's frame (docs/DESIGN.md §5a; research §3n): a top bar with the menus, the workspace tabs, the project and
-// undo; side panels fixed at the edges, resizable and collapsible; the view centre stage; a status bar saying what just
-// happened and the keys of the task at hand. A workspace shows only what its task needs: an element marked
+// undo; the view centre stage with one panel beside it, resizable and collapsible; a status bar saying what just
+// happened and the keys of the task at hand. (A left panel listing the joints was cut 2026-12-13: Joey — the joints are
+// picked in the view, and a long list of names "gets in the way"; a joint is found by name through command search.) A workspace shows only what its task needs: an element marked
 // data-for="pose animate" is shown in those workspaces alone (style.css).
 import { h } from "./dom.ts";
 
@@ -9,8 +10,8 @@ export type Workspace = (typeof WORKSPACES)[number];
 
 const LABELS: { readonly [w in Workspace]: string } = { character: "Character", pose: "Pose", animate: "Animate" };
 
-/** Side panel widths in px: STARTING VALUES judged by eye on a 1920 px screen; dragged within these bounds. */
-const PANEL_WIDTH = { left: 232, right: 288, min: 180, max: 480, keyStep: 16 };
+/** The panel's width in px: STARTING VALUE judged by eye on a 1920 px screen; dragged within these bounds. */
+const PANEL_WIDTH = { right: 288, min: 220, max: 480, keyStep: 16 };
 const STORE = "animation-tool.shell";
 
 export type MenuItem =
@@ -22,7 +23,6 @@ export type ShellParts = {
   readonly menus: readonly { readonly label: string; readonly items: readonly MenuItem[] }[];
   /** The project's name and unsaved mark, and undo and redo — the top bar's right. */
   readonly topRight: readonly HTMLElement[];
-  readonly left: HTMLElement;
   readonly view: HTMLElement;
   readonly right: HTMLElement;
   readonly status: HTMLElement;
@@ -30,7 +30,7 @@ export type ShellParts = {
   readonly hints: { readonly [w in Workspace]: string };
 };
 
-type Stored = { workspace?: string; left?: number; right?: number; panels?: boolean };
+type Stored = { workspace?: string; right?: number; panels?: boolean };
 
 function isWorkspace(value: unknown): value is Workspace {
   return typeof value === "string" && WORKSPACES.some((w) => w === value);
@@ -50,7 +50,7 @@ const clampWidth = (px: number): number => Math.min(PANEL_WIDTH.max, Math.max(PA
 export class Shell {
   #workspace: Workspace;
   #panels: boolean;
-  #widths: { left: number; right: number };
+  #width: number;
   readonly #tabs = new Map<Workspace, HTMLButtonElement>();
   readonly #hints = h("span", { class: "hints" });
   readonly #menus: { readonly pop: HTMLElement; readonly refresh: () => void }[] = [];
@@ -64,10 +64,7 @@ export class Shell {
     const stored = load();
     this.#workspace = isWorkspace(stored.workspace) ? stored.workspace : "pose";
     this.#panels = stored.panels !== false;
-    this.#widths = {
-      left: clampWidth(stored.left ?? PANEL_WIDTH.left),
-      right: clampWidth(stored.right ?? PANEL_WIDTH.right),
-    };
+    this.#width = clampWidth(stored.right ?? PANEL_WIDTH.right);
 
     const tabs = h("nav", { class: "tabs", role: "tablist", "aria-label": "Workspace" });
     for (const w of WORKSPACES) {
@@ -88,13 +85,11 @@ export class Shell {
       h("span", { class: "spacer" }),
       ...parts.topRight,
     );
-    parts.left.classList.add("side", "left");
     parts.right.classList.add("side", "right");
-    parts.left.append(this.#resizer("left"));
-    parts.right.append(this.#resizer("right"));
+    parts.right.append(this.#resizer());
     parts.view.classList.add("view");
     const status = h("footer", { class: "statusbar" }, parts.status, this.#hints);
-    document.body.append(top, parts.left, parts.view, parts.right, status);
+    document.body.append(top, parts.view, parts.right, status);
     this.#apply();
   }
 
@@ -114,7 +109,7 @@ export class Shell {
     this.setWorkspace(WORKSPACES[(i + direction + WORKSPACES.length) % WORKSPACES.length] ?? "pose");
   }
 
-  /** Hides both side panels, so the character fills the window, or shows them again. */
+  /** Hides the side panel, so the character fills the window, or shows it again. */
   togglePanels(): void {
     this.#panels = !this.#panels;
     this.#apply();
@@ -145,9 +140,8 @@ export class Shell {
 
   /** The panel widths, and everything kept for the next session; nothing else is redrawn. */
   #layout(): void {
-    document.body.style.setProperty("--left-width", `${this.#widths.left}px`);
-    document.body.style.setProperty("--right-width", `${this.#widths.right}px`);
-    const stored: Stored = { workspace: this.#workspace, panels: this.#panels, ...this.#widths };
+    document.body.style.setProperty("--right-width", `${this.#width}px`);
+    const stored: Stored = { workspace: this.#workspace, panels: this.#panels, right: this.#width };
     localStorage.setItem(STORE, JSON.stringify(stored));
   }
 
@@ -197,28 +191,29 @@ export class Shell {
     return h("span", { class: "menu-holder" }, button, pop);
   }
 
-  /** The edge a side panel is resized by: dragged, or moved with the arrow keys (WCAG 2.5.7: dragging has another way). */
-  #resizer(side: "left" | "right"): HTMLElement {
+  /** The edge the panel is resized by: dragged, or moved with the arrow keys (WCAG 2.5.7: dragging has another way). */
+  #resizer(): HTMLElement {
     const handle = h("div", {
       class: "resizer",
       role: "separator",
       tabindex: "0",
       "aria-orientation": "vertical",
-      "aria-label": `Resize the ${side} panel`,
+      "aria-label": "Resize the panel",
       "aria-valuemin": String(PANEL_WIDTH.min),
       "aria-valuemax": String(PANEL_WIDTH.max),
     });
     const set = (px: number): void => {
-      this.#widths[side] = clampWidth(px);
-      handle.setAttribute("aria-valuenow", String(this.#widths[side]));
+      this.#width = clampWidth(px);
+      handle.setAttribute("aria-valuenow", String(this.#width));
       this.#layout();
     };
-    handle.setAttribute("aria-valuenow", String(this.#widths[side]));
+    handle.setAttribute("aria-valuenow", String(this.#width));
     handle.addEventListener("pointerdown", (event) => {
       handle.setPointerCapture(event.pointerId);
       const startX = event.clientX;
-      const startWidth = this.#widths[side];
-      const move = (e: PointerEvent): void => set(startWidth + (side === "left" ? 1 : -1) * (e.clientX - startX));
+      const startWidth = this.#width;
+      // The panel is on the right: dragging its edge left widens it.
+      const move = (e: PointerEvent): void => set(startWidth - (e.clientX - startX));
       const up = (): void => {
         handle.removeEventListener("pointermove", move);
         handle.removeEventListener("pointerup", up);
@@ -227,10 +222,8 @@ export class Shell {
       handle.addEventListener("pointerup", up);
     });
     handle.addEventListener("keydown", (event) => {
-      const grow = side === "left" ? "ArrowRight" : "ArrowLeft";
-      const shrink = side === "left" ? "ArrowLeft" : "ArrowRight";
-      if (event.key === grow) set(this.#widths[side] + PANEL_WIDTH.keyStep);
-      else if (event.key === shrink) set(this.#widths[side] - PANEL_WIDTH.keyStep);
+      if (event.key === "ArrowLeft") set(this.#width + PANEL_WIDTH.keyStep);
+      else if (event.key === "ArrowRight") set(this.#width - PANEL_WIDTH.keyStep);
       else return;
       event.preventDefault();
     });

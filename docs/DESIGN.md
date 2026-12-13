@@ -97,13 +97,28 @@ are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE
   VALUES); hold repeats, Shift fine, one undo step per hold; number pad as the pad, + − front/back, / * twist. A small
   figure in the view turns with the character and shows its front and its L and R.
 - **Built in stages, each shown to Joey:** (1) the frame; (2) the pad with the legend, the glow and focus on the picked
-  joint; (3) the skeleton tree and the properties panel; (4) the timeline along the bottom; (5) command search.
+  joint; (3) the properties panel; (4) the timeline along the bottom; (5) command search, which also finds a joint by
+  name. **Cut 2026-12-13** (Joey: no excess or redundant features): the skeleton panel — a list of every joint's name
+  with a filter. Joints are picked by their dots in the view; a list of names "gets in the way", and a filter kept
+  between sessions isn't wanted. A joint is found by name through command search when its dot is hard to click (the
+  finger dots crowd round the hand).
   **Stage 1 built 2026-12-13** (`app/src/shell.ts`): top bar — File (open a project or character, import a model,
   save as), Edit (undo, redo, reset and flip pose; greyed when they can't apply), View (side panels, Ctrl+\), the tabs,
   the project and its unsaved mark, undo and redo; side panels resized by dragging their edge or with the arrow keys,
   widths, panels and workspace kept for the next session; status bar with the message and each workspace's keys;
   Ctrl+S saves from anywhere. Character shows no skeleton panel; the clip controls stay in Animate's right panel until
   stage 4. Menus are popovers anchored to their buttons (CSS anchor positioning — the tool runs in Chrome).
+  **Stage 2 built 2026-12-13:** the gizmo is gone. `core/src/nudge.ts` (tested): the character's own axes (glTF's,
+  turned as its root has turned from rest, so a Z-up exporter's root turn doesn't skew them), a bone's direction (to the
+  child carrying its chain), `turnToward` (the end goes that way, stopping when it points there; null — the button
+  greys — when it already does), `twistJoint`, `turnBy`. `app/src/pad.ts`: Rotate/Move (R/G), half-circle twists, the
+  8-way cross with its centre (press and drag: a turn about the camera's up and right, or a move across the screen),
+  Front/Back, Fine/Normal/Coarse; a press is a step at once, a hold repeats (400 ms, then every 80 ms — STARTING
+  VALUES), Shift fine, and the release is one command (one undo step — checked: one hold, one undo); hovering a button
+  shows its arrow in the view and says what it will do; number pad as the pad (+ − front/back, / * twist); P pins, M
+  mirrors. `app/src/legend.ts`: the figure in the view's corner — facing you, away or side on, and on which side of
+  the screen its own left is. The view: with a joint picked only it (glowing) and the pinned joints show; Esc or a
+  click on empty space shows them all again.
 
 ## 6. Order to build — each a step shown to Joey ⚠
 1. Core skeleton, pose and clip data; load a rigged glTF; draw it; commands with undo; save and open a project.

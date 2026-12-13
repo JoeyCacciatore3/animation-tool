@@ -5,6 +5,7 @@ import { Commands, History, jsonEqual } from "@anim/commands";
 import {
   angleBetween,
   catalogueOf,
+  characterAxes,
   editPose,
   newProject,
   projectCommands,
@@ -30,9 +31,11 @@ import {
 import { applyPose, bindSkeleton, type BoundSkeleton } from "./bind-bones.ts";
 import { CharacterView } from "./character-view.ts";
 import { h } from "./dom.ts";
+import { Legend } from "./legend.ts";
+import { Pad } from "./pad.ts";
 import { Timeline, previewPose } from "./timeline.ts";
 import { Shell } from "./shell.ts";
-import { Viewport, type GizmoMode } from "./viewport.ts";
+import { Viewport } from "./viewport.ts";
 
 let history = new History(newProject());
 let commands = new Commands(history, projectCommands);
@@ -67,28 +70,12 @@ const redoButton = h(
   "↷",
 );
 const projectLabel = h("span", { class: "project-name" });
-const jointFilter = h("input", { type: "search", placeholder: "Filter joints…", "aria-label": "Filter joints" });
 const resetJointButton = h("button", { type: "button", click: () => resetJoint() }, "Reset joint");
-const pinButton = h("button", { type: "button", click: () => togglePin() }, "Pin");
-const rotateButton = h(
-  "button",
-  { type: "button", "aria-keyshortcuts": "R", title: "Turn the picked joint (R)", click: () => setMode("rotate") },
-  "Rotate",
-);
-const moveButton = h(
-  "button",
-  {
-    type: "button",
-    "aria-keyshortcuts": "G",
-    title: "Drag the picked joint; the two joints above it bend to follow, the hips move themselves (G)",
-    click: () => setMode("move"),
-  },
-  "Move",
-);
+const pinButton = h("button", { type: "button", "aria-keyshortcuts": "P", click: () => togglePin() }, "Pin");
 const mirrorEdits = h("input", { type: "checkbox", "aria-label": "Mirror edits onto the other side" });
 /** Joints held in place through every edit, for this session (not saved): the planted feet a hips drag keeps. */
 const pinned = new Set<string>();
-const jointList = h("ul", { class: "joints", "aria-label": "Joints" });
+const jointName = h("p", { class: "joint-name" });
 const jointInfo = h("p", { class: "info" });
 const unsaved = h("span", { class: "unsaved" });
 
@@ -98,11 +85,19 @@ const characterControls = h("div", { class: "character" });
 let characterControlsKey = "";
 
 const viewHost = h("main", {});
-const viewport = new Viewport(viewHost, {
-  onPick: (joint) => pick(joint),
-  onRotate: (joint, rotation, done) =>
-    done ? run("pose.rotate", { joint, rotation, ...editOptions() }) : preview({ joint, rotation }),
-  onReach: (joint, to, done) => (done ? run("pose.reach", { joint, to, ...editOptions() }) : preview({ joint, to })),
+const viewport = new Viewport(viewHost, (joint) => pick(joint));
+const legend = new Legend();
+viewHost.append(legend.element);
+const pad = new Pad({
+  project: () => project(),
+  picked: () => viewport.picked,
+  preview: (edit) => preview(edit),
+  commit: (edit) =>
+    "to" in edit
+      ? run("pose.reach", { joint: edit.joint, to: [...edit.to], ...editOptions() })
+      : run("pose.rotate", { joint: edit.joint, rotation: [...edit.rotation], ...editOptions() }),
+  hint: (direction, colour) => viewport.hint(direction ? [...direction] : null, colour),
+  viewAxes: () => viewport.viewAxes(),
 });
 /** The bones drawn (a model's or a character's) and the clip, as of the last draw — what playback moves. */
 let drawnBones: BoundSkeleton | null = null;
@@ -186,17 +181,10 @@ const shell = new Shell(
       },
       {
         label: "View",
-        items: [{ label: "Show or hide the side panels", keys: "Ctrl \\", run: () => shell.togglePanels() }],
+        items: [{ label: "Show or hide the panel", keys: "Ctrl \\", run: () => shell.togglePanels() }],
       },
     ],
     topRight: [projectLabel, unsaved, undoButton, redoButton],
-    left: h(
-      "aside",
-      { "data-for": "pose animate", "aria-label": "Skeleton" },
-      h("h2", {}, "Skeleton"),
-      jointFilter,
-      jointList,
-    ),
     view: viewHost,
     right: h(
       "aside",
@@ -206,20 +194,21 @@ const shell = new Shell(
         "section",
         { "data-for": "pose animate" },
         h("h2", {}, "Joint"),
+        jointName,
         jointInfo,
-        h("div", { class: "row" }, resetJointButton, pinButton),
+        pad.element,
+        h(
+          "label",
+          { class: "row", title: "Every turn or move also gives the other side the same change, mirrored (M)" },
+          mirrorEdits,
+          h("span", {}, "Mirror to the other side"),
+        ),
+        h("div", { class: "row" }, pinButton, resetJointButton),
       ),
       h(
         "section",
         { "data-for": "pose" },
         h("h2", {}, "Pose"),
-        h("div", { class: "row", role: "group", "aria-label": "Gizmo" }, rotateButton, moveButton),
-        h(
-          "label",
-          { class: "row", title: "Every rotate or move also gives the other side the same change, mirrored" },
-          mirrorEdits,
-          h("span", {}, "Mirror edits"),
-        ),
         h("div", { class: "row" }, h("button", { type: "button", click: () => run("pose.reset") }, "Reset pose")),
         h(
           "div",
@@ -233,14 +222,18 @@ const shell = new Shell(
     ),
     status,
     hints: {
-      character: "Ctrl+PageUp/PageDown switch workspace · Ctrl+\\ side panels",
-      pose: "Click a dot to pick · R rotate · G move · Esc clear · Ctrl+Z undo",
-      animate: "Space play · ← → frame · I key pose · R rotate · G move",
+      character: "Ctrl+PageUp/PageDown switch workspace · Ctrl+\\ panel",
+      pose: "Click a dot to pick · Esc or click empty space to see all · number pad = the pad · R/G rotate/move",
+      animate: "Space play · ← → frame · I key pose · number pad = the pad",
     },
   },
   () => draw(),
 );
-jointFilter.addEventListener("input", () => draw());
+// The legend follows the camera and the character every frame; it changes its text only when the view does.
+viewport.onFrame(() => {
+  const current = project();
+  legend.update(current.skeleton ? characterAxes(current.skeleton, current.pose) : null, viewport.viewAxes());
+});
 
 function project(): Project {
   return readProject(history.doc);
@@ -284,11 +277,6 @@ function preview(edit: PoseEdit): void {
   }
 }
 
-function setMode(mode: GizmoMode): void {
-  viewport.setMode(mode);
-  draw();
-}
-
 function togglePin(): void {
   const joint = viewport.picked;
   if (joint === null) return;
@@ -319,17 +307,6 @@ function step(direction: "undo" | "redo"): void {
 function pick(joint: string | null): void {
   viewport.pick(joint);
   draw();
-  revealPicked();
-}
-
-/** Scrolls the joint list — the list only, not the panel — so the picked joint's name is in view. */
-function revealPicked(): void {
-  const item = jointList.querySelector("button.picked");
-  if (!item) return;
-  const list = jointList.getBoundingClientRect();
-  const row = item.getBoundingClientRect();
-  if (row.top < list.top) jointList.scrollTop -= list.top - row.top;
-  else if (row.bottom > list.bottom) jointList.scrollTop += row.bottom - list.bottom;
 }
 
 function resetJoint(): void {
@@ -357,46 +334,18 @@ function draw(): void {
   if (picked !== viewport.picked) viewport.pick(null);
   for (const p of pinned) if (!joints.some((j) => j.name === p)) pinned.delete(p);
   viewport.setPinned(pinned);
-  rotateButton.setAttribute("aria-pressed", String(viewport.mode === "rotate"));
-  moveButton.setAttribute("aria-pressed", String(viewport.mode === "move"));
   pinButton.disabled = picked === null;
   pinButton.textContent = picked !== null && pinned.has(picked) ? "Unpin" : "Pin";
   pinButton.setAttribute("aria-pressed", String(picked !== null && pinned.has(picked)));
-  const filter = jointFilter.value.trim().toLowerCase();
-  jointList.replaceChildren(
-    ...joints
-      .filter((joint) => filter === "" || joint.name.toLowerCase().includes(filter))
-      .map((joint) => {
-        const depth = depthOf(current, joint.parent);
-        const posed = joint.name in current.pose.rotations;
-        return h(
-          "li",
-          {},
-          h(
-            "button",
-            {
-              type: "button",
-              class: joint.name === picked ? "picked" : "",
-              style: `padding-left: ${0.5 + depth * 0.75}rem`,
-              "aria-pressed": joint.name === picked ? "true" : "false",
-              click: () => pick(joint.name),
-            },
-            joint.name,
-            posed ? " •" : "",
-            pinned.has(joint.name) ? h("span", { class: "pin-mark", title: "Pinned" }, " ◆") : "",
-          ),
-        );
-      }),
-  );
   const joint = joints.find((j) => j.name === picked);
   const rotation = picked === null ? undefined : current.pose.rotations[picked];
   resetJointButton.disabled = rotation === undefined;
-  if (!joint) jointInfo.textContent = current.skeleton ? "Click a joint dot or name to pick it." : "";
-  else if (!rotation) jointInfo.textContent = `${joint.name}: at rest`;
-  else {
-    const degrees = (angleBetween(joint.restRotation, rotation) * 180) / Math.PI;
-    jointInfo.textContent = `${joint.name}: turned ${degrees.toFixed(1)}° from rest`;
-  }
+  jointName.textContent = joint?.name ?? "";
+  if (!joint) jointInfo.textContent = current.skeleton ? "Click a joint's dot in the view to pick it." : "";
+  else if (!rotation) jointInfo.textContent = "At rest";
+  else
+    jointInfo.textContent = `Turned ${((angleBetween(joint.restRotation, rotation) * 180) / Math.PI).toFixed(1)}° from rest`;
+  pad.draw();
 }
 
 /** What the character wears per slot and its face shapes, as controls that run commands; test-only pieces named. */
@@ -449,12 +398,6 @@ function drawCharacterControls(current: Project): void {
       ? h("p", { class: "test-only", role: "note" }, `TEST ONLY — never for a game: ${wornTest.join(", ")}`)
       : "",
   );
-}
-
-function depthOf(current: Project, parent: number): number {
-  let depth = 0;
-  for (let p = parent; p >= 0; p = current.skeleton?.joints[p]?.parent ?? -1) depth += 1;
-  return depth;
 }
 
 const loader = new GLTFLoader();
@@ -631,6 +574,8 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.target instanceof HTMLInputElement) return;
+  // The number pad is the posing pad.
+  if (!mod && pad.keyDown(event)) return;
   if (mod && (event.key === "PageUp" || event.key === "PageDown")) {
     event.preventDefault();
     shell.cycle(event.key === "PageUp" ? -1 : 1);
@@ -652,11 +597,21 @@ window.addEventListener("keydown", (event) => {
   else if (event.key === "ArrowRight" && !mod) timeline.stepFrame(1);
   else if (key === "i" && !mod) run("key.pose", {});
   // Blender's R and G: rotate, and grab (move).
-  else if (key === "r" && !mod) setMode("rotate");
-  else if (key === "g" && !mod) setMode("move");
+  else if (key === "r" && !mod) pad.setMode("rotate");
+  else if (key === "g" && !mod) pad.setMode("move");
+  else if (key === "p" && !mod) togglePin();
+  else if (key === "m" && !mod) {
+    mirrorEdits.checked = !mirrorEdits.checked;
+    say(mirrorEdits.checked ? "Mirror to the other side: on" : "Mirror to the other side: off");
+  }
 });
 
 // Closing or reloading the tab with unsaved work: the browser asks first (HTML spec, "beforeunload").
+// A number-pad key let go ends its hold: one command for the whole hold.
+window.addEventListener("keyup", (event) => {
+  pad.keyUp(event);
+});
+
 window.addEventListener("beforeunload", (event) => {
   if (isUnsaved()) event.preventDefault();
 });
