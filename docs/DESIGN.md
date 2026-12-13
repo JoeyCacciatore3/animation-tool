@@ -41,12 +41,20 @@ eye"); both work through the same commands ("both worlds").
 Our own clips are the goal; Quaternius's Universal Animation Library may serve as a clip's starting base, labelled and
 replaced over time (README, Joey 2026-12-13). **Import built 2026-12-13** (`core/src/retarget.ts`,
 `tools/import_clip.ts`, checked by `tools/check_clip.ts`): joints matched by name in any case; each joint's world-space
-turn from the source's rest, given to our bone after aligning it to point where the source's rest bone points (a
-T-pose source onto our A-pose, different local axes); the hips' travel scaled by hip height; keys where the source's are,
-on the 60 Hz clock; a loop's duplicate last key dropped. Written as a project in the data folder, the clip labelled with
-its source and licence (shown in the Clip panel). Quaternius `Walk_Loop` on all five bodies: every bone within 0.0006°
-of the source's, toes 2–12 mm above the ground at their lowest (rest 8–10 mm), hands ≥ 20 cm from the spine line.
-`node tools/import_clip.ts SOURCE.glb CLIP human-base-<body> PROJECT --licence "…"`. Our own from: video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
+turn from the source's rest given to ours from our rest. Only where the rests differ in pose — arms from the shoulder
+and legs from the hip, fingers included (their T-pose and straight legs against our A-pose) — is our bone first turned
+to point like theirs; pelvis, spine, clavicles, neck, head and feet keep our shape (aligning them tipped our pelvis
+35–47° and sank toes into the floor — found 2026-12-13). The hips travel as the source's hip joints do, scaled by hip
+height. Then a leg pass (`core/src/ik.ts`, two-bone, least change, about the knee's own axis) puts each toe at the
+source toe's height above rest, fading out 0.1 m from the floor either way (Holden's contact height): a foot in the
+air keeps the copied bend, and an in-place jump's take-off, toe far below the floor, is left as the source has it.
+Keys where the source's are, on the 60 Hz clock; a loop's duplicate last key dropped. Written as a project in the data
+folder, labelled with its source and licence (shown in the Clip panel). **Starter set imported 2026-12-13** — Walk,
+Idle, Jog, Sprint, Jump start/air/land, Interact on all five bodies (`ual-<clip>-<body>`): every joint's turn exact
+(10⁻¹³°); planted toes on their target height; the leg pass changes a knee 1.5–8° (11° on the template's short shin at
+take-off); toes go under the floor only where Quaternius's do (jog, sprint 4–9 mm; jump take-off, theirs ~8 cm) — those
+are fixes for our edit layers, not the import. `node tools/import_clip.ts SOURCE.glb CLIP human-base-<body> PROJECT
+--licence "…"`. Our own from: video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
 §3b); procedural motion (two-pose stride by distance, springs — §2); retargeting between our own families by chains
 (§1); later, our own capture (FreeMoCap with MediaPipe, after a test) and a pose model trained on our own clips
 (§3f). Mesh2Motion's library is studied for rigs and timing, never imported (`~/Desktop/mesh2motion-library`).

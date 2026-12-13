@@ -1,12 +1,21 @@
 // A clip from another skeleton brought onto ours (docs/DESIGN.md §4; skill animation-systems §2, blender-game-characters
 // §2): joints matched by name; each joint's motion taken as its turn in world space away from the source's rest
-// pose, and given to our joint after first aligning our bone to point where the source's rest bone points — so a
-// source in a T-pose at rest and ours in an A-pose still end up with arms in the same places, and differences in
-// each joint's local axes don't matter. A joint that travels (the hips) moves by the source's displacement scaled by
-// the ratio of hip heights. Keys land where the source's keys are, on our 60 Hz frame clock.
+// pose and given to our joint from ours, so differences in each joint's local axes don't matter (Babylon.js 9's
+// retargeting works the same way). Where the two rests differ in pose rather than shape — a T-pose source's arms and
+// straight legs against our A-pose — our bones are first turned to point where the source's rest bones point;
+// everywhere else our own rest shape is kept, since turning a pelvis to point at a spine placed elsewhere, or a foot to
+// another foot's slope, tips the body instead of posing it. The hips travel as the source's do, scaled by the ratio of
+// hip heights — measured at the hip joints the legs hang from, not the pelvis point, since one tilt moves hip joints
+// set above and below a pelvis differently. Then each leg on the floor is bent the least it takes to put its toe at the source
+// toe's height above rest, scaled the same way: legs built in other proportions bend to other heights from the same
+// joint turns, which sinks planted feet or lifts them (skill animation-systems §5). The pass fades out as the toe
+// leaves the floor, so a foot in the air keeps the copied bend; hips are left alone. Keys land where the source's keys
+// are, on our 60 Hz frame clock.
 import { CLIP_RATE, type Clip, type Key, type Track } from "./clip.ts";
 import type { GltfAnimation, GltfChannel } from "./gltf.ts";
+import { solveTwoBone } from "./ik.ts";
 import {
+  angleBetween,
   quatAbs,
   quatFromTo,
   quatInverse,
@@ -23,7 +32,29 @@ export type RetargetOptions = {
   readonly travel?: readonly string[];
   /** Whether the clip loops; a loop's last key, a copy of its first, is dropped. */
   readonly loop: boolean;
+  /** Our joints whose rest differs from the source's in pose, each with everything below it but the feet: turned to
+   * point where the source's rest bones point. Feet never are — both rests stand flat on the floor, which fixes the
+   * foot's pose, so a different slope from ankle to toe is its shape. */
+  readonly aligned?: readonly string[];
+  /** The two legs as hip, knee, ankle and toe joints; the toe's height is kept. A leg missing from either skeleton is
+   * left as copied. */
+  readonly legs?: readonly (readonly [string, string, string, string])[];
+  /** Metres over which a leg reaching full stretch slows to it, rather than stopping hard. */
+  readonly legSoftening?: number;
+  /** Distance in metres of the source's toe from its rest height, up or down, at which the leg pass has faded out: a
+   * foot in the air keeps the copied bend, since only a foot on the floor shows a wrong height; a toe far below the
+   * floor is an in-place clip leaving the lift to the game (a jump's take-off), not a foot on it. */
+  readonly contactHeight?: number;
 };
+
+// T-pose against A-pose: the arms from the shoulder down, fingers too, and legs straight down against ours apart.
+const ALIGNED = ["upperarm_l", "upperarm_r", "thigh_l", "thigh_r"];
+const LEGS: readonly (readonly [string, string, string, string])[] = [
+  ["thigh_l", "calf_l", "foot_l", "ball_l"],
+  ["thigh_r", "calf_r", "foot_r", "ball_r"],
+];
+const LEG_SOFTENING = 0.005; // Holden's softening for a leg's extension clamp (skill animation-systems §5)
+const CONTACT_HEIGHT = 0.1; // Holden's toe height for a contact (skill animation-systems §5)
 
 export type RetargetReport = {
   readonly mapped: number;
@@ -32,11 +63,18 @@ export type RetargetReport = {
   /** Source joints we have no joint for (fingertip ends and the like). */
   readonly unmatchedSource: readonly string[];
   readonly hipScale: number;
-  /** Largest angle in degrees between a source bone's direction and ours at a key — 0 when the transfer is exact. */
+  /** Largest angle in degrees between a source joint's turn from rest and ours at a key, before the leg pass — 0 when
+   * the transfer is exact. */
   readonly worstBoneDegrees: number;
   readonly worstBoneJoint: string;
   /** Angle in degrees between a loop's last pose and its first, over all joints — a seam the source already had. */
   readonly loopSeamDegrees: number;
+  /** Legs whose toe height was kept. */
+  readonly legs: number;
+  /** Largest change in degrees the leg pass made to a knee at a key — how much it had to alter the copied pose. */
+  readonly legKneeDegrees: number;
+  /** Largest distance in metres a toe ended from its target height — above 0 only where a leg was too short. */
+  readonly legMissMetres: number;
 };
 
 const FRAME_TOLERANCE = 1e-3; // a source key this close to a whole 60 Hz frame is on it
@@ -78,9 +116,12 @@ function unit(v: Vec3): Vec3 {
   return [v[0] / n, v[1] / n, v[2] / n];
 }
 
-function angleDeg(a: Vec3, b: Vec3): number {
-  const d = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
-  return (Math.acos(d) * 180) / Math.PI;
+function mid(a: Vec3, b: Vec3): Vec3 {
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+}
+
+function at(world: readonly Transform[], i: number): Vec3 {
+  return world[i]?.translation ?? [0, 0, 0];
 }
 
 function height(world: readonly Transform[], i: number | undefined): number {
@@ -159,15 +200,28 @@ export function retargetClip(
     return { rotations, translations };
   };
 
-  // Rest: both skeletons' world transforms, and per joint the turn that points our rest bone along the source's.
+  // Rest: both skeletons' world transforms, and for each joint in an aligned part the turn that points our rest bone
+  // along the source's; none elsewhere.
   const srcRest = forwardKinematics(source, { rotations: {} });
   const tgtRest = forwardKinematics(target, { rotations: {} });
+  const tgtIndex = new Map(target.joints.map((j, i) => [j.name.toLowerCase(), i]));
+  const legNames = options.legs ?? LEGS;
+  const feet = new Set(legNames.flatMap((names) => [names[2], names[3]].map((n) => tgtIndex.get(n.toLowerCase()))));
+  const alignRoots = new Set((options.aligned ?? ALIGNED).map((n) => n.toLowerCase()));
+  const aligned: boolean[] = [];
+  target.joints.forEach((j, i) =>
+    aligned.push(!feet.has(i) && (alignRoots.has(j.name.toLowerCase()) || (aligned[j.parent] ?? false))),
+  );
   const tgtChild = chainChild(target, (c) => match[c] !== null);
   const align: Quat[] = [];
   target.joints.forEach((j, i) => {
     const s = match[i] ?? null;
     const c = tgtChild[i] ?? null;
     const sc = c === null ? null : (match[c] ?? null);
+    if (!aligned[i]) {
+      align.push([0, 0, 0, 1]);
+      return;
+    }
     if (s === null || c === null || sc === null) {
       align.push(align[j.parent] ?? [0, 0, 0, 1]); // no chain to point along: turn as the parent does
       return;
@@ -180,6 +234,47 @@ export function retargetClip(
   const pelvisS = pelvisT >= 0 ? match[pelvisT] : null;
   const hipScale =
     pelvisS === null || pelvisS === undefined ? 1 : height(tgtRest, pelvisT) / height(srcRest, pelvisS) || 1;
+
+  // Legs: joint indices on both skeletons, and the knee's hinge — the side axis through the hips at rest, carried in
+  // each knee's own frame so it turns with the leg.
+  const legs = legNames.flatMap((names) => {
+    const t = names.map((n) => tgtIndex.get(n.toLowerCase()));
+    const s = names.map((n) => srcIndex.get(n.toLowerCase()));
+    const [hip, knee, ankle, toe] = t;
+    const [sourceHip, , , sourceToe] = s;
+    if (
+      hip === undefined ||
+      knee === undefined ||
+      ankle === undefined ||
+      toe === undefined ||
+      sourceHip === undefined ||
+      sourceToe === undefined
+    )
+      return [];
+    return [{ hip, knee, ankle, toe, sourceHip, sourceToe }];
+  });
+  const [legA, legB] = legs;
+  const side =
+    legA && legB
+      ? unit(sub(tgtRest[legA.hip]?.translation ?? [0, 0, 0], tgtRest[legB.hip]?.translation ?? [0, 0, 0]))
+      : null;
+  // The legs hang from the hip joints, so where both hang from the travelling joint it is placed to carry their
+  // midpoint along the source's path, scaled — not its own point: one pelvis tilt moves hip joints set above the
+  // pelvis and hip joints set below it by different amounts, and the feet would follow. Their midpoint in its frame:
+  const inPelvis = (i: number): Vec3 => {
+    const j = target.joints[i];
+    if (!j) return [0, 0, 0];
+    const local = { translation: j.restTranslation, rotation: j.restRotation, scale: j.restScale };
+    return compose(j.between, local).translation;
+  };
+  const hipsHang =
+    legA && legB && target.joints[legA.hip]?.parent === pelvisT && target.joints[legB.hip]?.parent === pelvisT
+      ? { a: legA, b: legB, offset: mid(inPelvis(legA.hip), inPelvis(legB.hip)) }
+      : null;
+  const legSoftening = options.legSoftening ?? LEG_SOFTENING;
+  const contactHeight = options.contactHeight ?? CONTACT_HEIGHT;
+  let kneeWorst = 0;
+  let missWorst = 0;
 
   const rotKeys = target.joints.map((): Key<Quat>[] => []);
   const posKeys = target.joints.map((): Key<Vec3>[] => []);
@@ -202,7 +297,21 @@ export function retargetClip(
       const delta = quatMul(src[s]?.rotation ?? [0, 0, 0, 1], quatInverse(srcRest[s]?.rotation ?? [0, 0, 0, 1]));
       const rotation = quatNormalize(quatMul(quatMul(delta, align[i] ?? [0, 0, 0, 1]), rest.rotation)) ?? rest.rotation;
       let position = compose(parentFrame, { translation: j.restTranslation, rotation, scale: j.restScale }).translation;
-      if (travel.has(j.name)) {
+      if (travel.has(j.name) && i === pelvisT && hipsHang) {
+        const { a, b, offset } = hipsHang;
+        const moved = sub(
+          mid(at(src, a.sourceHip), at(src, b.sourceHip)),
+          mid(at(srcRest, a.sourceHip), at(srcRest, b.sourceHip)),
+        );
+        const restMid = mid(at(tgtRest, a.hip), at(tgtRest, b.hip));
+        const scale = compose(parentFrame, { translation: j.restTranslation, rotation, scale: j.restScale }).scale;
+        const hang = quatRotate(rotation, [offset[0] * scale[0], offset[1] * scale[1], offset[2] * scale[2]]);
+        position = [
+          restMid[0] + moved[0] * hipScale - hang[0],
+          restMid[1] + moved[1] * hipScale - hang[1],
+          restMid[2] + moved[2] * hipScale - hang[2],
+        ];
+      } else if (travel.has(j.name)) {
         const moved = sub(src[s]?.translation ?? [0, 0, 0], srcRest[s]?.translation ?? [0, 0, 0]);
         position = [
           rest.translation[0] + moved[0] * hipScale,
@@ -217,21 +326,84 @@ export function retargetClip(
         compose(parentFrame, { translation: local.translation, rotation: local.rotation, scale: j.restScale }),
       );
     });
-    // Faithfulness: every matched bone with a matched chain child points where the source's does.
+    // Faithfulness: every matched joint has turned from its (aligned) rest as the source's turned from its rest.
     target.joints.forEach((_, i) => {
-      const c = tgtChild[i] ?? null;
       const s = match[i] ?? null;
-      const sc = c === null ? null : (match[c] ?? null);
-      if (c === null || s === null || sc === null) return;
-      if (travel.has(target.joints[c]?.name ?? "")) return; // a link to a travelling joint is not a rigid bone
-      const ours = unit(sub(world[c]?.translation ?? [0, 0, 0], world[i]?.translation ?? [0, 0, 0]));
-      const theirs = unit(sub(src[sc]?.translation ?? [0, 0, 0], src[s]?.translation ?? [0, 0, 0]));
-      const off = angleDeg(ours, theirs);
+      const ours = world[i]?.rotation;
+      const rest = tgtRest[i]?.rotation;
+      if (s === null || !ours || !rest) return;
+      const turned = quatMul(ours, quatInverse(quatMul(align[i] ?? [0, 0, 0, 1], rest)));
+      const theirs = quatMul(src[s]?.rotation ?? [0, 0, 0, 1], quatInverse(srcRest[s]?.rotation ?? [0, 0, 0, 1]));
+      const off = (angleBetween(turned, theirs) * 180) / Math.PI;
       if (off > worstBone) {
         worstBone = off;
         worstJoint = target.joints[i]?.name ?? "";
       }
     });
+    // Legs: the toe to the source toe's height above rest, scaled; across the floor it stays where the copy put it.
+    if (side) {
+      for (const leg of legs) {
+        const [hipW, kneeW, ankleW, toeW] = [world[leg.hip], world[leg.knee], world[leg.ankle], world[leg.toe]];
+        const kneeRest = tgtRest[leg.knee];
+        if (!hipW || !kneeW || !ankleW || !toeW || !kneeRest) continue;
+        const lift = (height(src, leg.sourceToe) - height(srcRest, leg.sourceToe)) * hipScale;
+        const x = Math.min(1, Math.abs(lift) / contactHeight);
+        const contact = 1 - x * x * (3 - 2 * x); // smoothstep: 1 on the floor, easing to 0 at contactHeight
+        const wanted = height(tgtRest, leg.toe) + lift;
+        const toeY = toeW.translation[1] + (wanted - toeW.translation[1]) * contact;
+        const toeTarget: Vec3 = [toeW.translation[0], toeY, toeW.translation[2]];
+        const heel = sub(ankleW.translation, toeW.translation);
+        const ankleTarget: Vec3 = [toeTarget[0] + heel[0], toeTarget[1] + heel[1], toeTarget[2] + heel[2]];
+        const hinge = quatRotate(quatMul(kneeW.rotation, quatInverse(kneeRest.rotation)), side);
+        const { midTurn, rootTurn, end } = solveTwoBone(
+          hipW.translation,
+          kneeW.translation,
+          ankleW.translation,
+          hinge,
+          ankleTarget,
+          legSoftening,
+        );
+        // New world rotations: thigh swung; shin bent then swung; foot carried, then re-aimed so its toe points
+        // where the copy's did from the ankle that was reached.
+        const lower = quatMul(rootTurn, midTurn);
+        const hipRot = quatMul(rootTurn, hipW.rotation);
+        const kneeRot = quatMul(lower, kneeW.rotation);
+        const carriedToe = quatRotate(lower, sub(toeW.translation, ankleW.translation));
+        const aim = quatFromTo(unit(carriedToe), unit(sub(toeTarget, end)));
+        const ankleRot = quatMul(aim, quatMul(lower, ankleW.rotation));
+        const kneePos = quatRotate(rootTurn, sub(kneeW.translation, hipW.translation));
+        const hipT: Transform = { translation: hipW.translation, rotation: hipRot, scale: hipW.scale };
+        const kneeT: Transform = {
+          translation: [
+            hipW.translation[0] + kneePos[0],
+            hipW.translation[1] + kneePos[1],
+            hipW.translation[2] + kneePos[2],
+          ],
+          rotation: kneeRot,
+          scale: kneeW.scale,
+        };
+        const hipParent = compose(
+          world[target.joints[leg.hip]?.parent ?? -1] ?? IDENTITY,
+          target.joints[leg.hip]?.between ?? IDENTITY,
+        );
+        const kneeParent = compose(hipT, target.joints[leg.knee]?.between ?? IDENTITY);
+        const ankleParent = compose(kneeT, target.joints[leg.ankle]?.between ?? IDENTITY);
+        const locals: [number, Quat][] = [
+          [leg.hip, toLocal(hipParent, hipRot, hipT.translation).rotation],
+          [leg.knee, toLocal(kneeParent, kneeRot, kneeT.translation).rotation],
+          [leg.ankle, toLocal(ankleParent, ankleRot, end).rotation],
+        ];
+        for (const [i, rotation] of locals) {
+          const keys = rotKeys[i];
+          const old = keys?.at(-1);
+          if (!keys || !old) continue;
+          if (i === leg.knee) kneeWorst = Math.max(kneeWorst, (angleBetween(old.value, rotation) * 180) / Math.PI);
+          keys[keys.length - 1] = { frame, value: rotation };
+        }
+        const toeEnd = quatRotate(aim, carriedToe);
+        missWorst = Math.max(missWorst, Math.abs(end[1] + toeEnd[1] - toeTarget[1]));
+      }
+    }
   });
 
   const length = frames.at(-1) ?? 0;
@@ -264,6 +436,9 @@ export function retargetClip(
       worstBoneDegrees: worstBone,
       worstBoneJoint: worstJoint,
       loopSeamDegrees: seam,
+      legs: side ? legs.length : 0,
+      legKneeDegrees: kneeWorst,
+      legMissMetres: missWorst,
     },
   };
 }
