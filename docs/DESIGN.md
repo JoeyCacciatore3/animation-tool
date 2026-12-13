@@ -38,7 +38,8 @@ eye"); both work through the same commands ("both worlds").
   game export alone is compressed, checked against the source.
 
 ## 4. The agent's side — making the base ⚠
-All ours, never borrowed clips (§3b): video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
+Our own clips are the goal; Quaternius's Universal Animation Library may serve as a clip's starting base, labelled and
+replaced over time (README, Joey 2026-12-13). Our own from: video Joey films, traced into key poses (MediaPipe body tracking, Apache-2.0 —
 §3b); procedural motion (two-pose stride by distance, springs — §2); retargeting between our own families by chains
 (§1); later, our own capture (FreeMoCap with MediaPipe, after a test) and a pose model trained on our own clips
 (§3f). Mesh2Motion's library is studied for rigs and timing, never imported (`~/Desktop/mesh2motion-library`).

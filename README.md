@@ -18,7 +18,14 @@ go to `~/Desktop/animation-tool-data`. Check everything: `pnpm check`.
 ## Decided (Joey, 2026-12-12)
 
 - **Our own library:** "creating our own unique animations and rigging so we can truly create our full own library and
-  update areas as needed" — every clip made by us; borrowed clip libraries are what it replaces.
+  update areas as needed" — our own clips are the goal; borrowed clip libraries are what it replaces.
+- **Borrowed clips as starting bases** (Joey, 2026-12-13, option 3: "Can we use animations from quaternius to speed up
+  … KayKit as a reference also"): Quaternius's Universal Animation Library (same Unreal-mannequin joint names and human
+  proportions as our base) may be brought onto our skeleton as a clip's base, our edits as layers over it, each clip
+  labelled with its source and licence and replaced by our own over time. KayKit's clips (a chunky, big-headed rig)
+  are reference only. Quaternius's files are under its QAL v1.0 (they arrived 2026-10-14): fine in games we sell, never
+  redistributed as assets even modified — they and clips made from them stay in the local data folder, out of this
+  public repository and out of any clip pack.
 - **Our own tool, both worlds:** "a combination of automated methods plus the method way where I can manipulate and
   edit details … you would create the base and overall animations and I could go through and do fine edits"; "any of
   the tools should be both worlds … Humans can always do edits and use it and AI still has the ability to make edits".
