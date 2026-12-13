@@ -27,8 +27,9 @@ again when the workspace is made. Nothing here is built yet._
 format (oxfmt) · lint (Oxlint, type-aware, `.oxlintrc.json`; every finding stops; the boundaries — `core` may not
 import `three`, `app`, `server` or Node built-ins, `commands` none of those nor `core`) · typecheck (TypeScript 7)
 · test (Vitest; `tools/lint-reasons.test.ts` — a lint rule switched off says why) · unused (Knip) · docs
-(`tools/doc-refs.ts` — a living doc naming a file or a section that is gone) · build (Vite). A push runs it
-through `.githooks/pre-push`; never `--no-verify`; a failing check is fixed or brought to Joey. Exit codes read
+(`tools/doc-refs.ts` — a living doc naming a file or a section that is gone) · build (Vite). Every commit and
+every push runs it (`.githooks/pre-commit`, `.githooks/pre-push`; Joey, 2026-12-13, after two commits made by hand with
+a failing check); never `--no-verify`; a failing check is fixed or brought to Joey. Exit codes read
 unmasked — no check piped into a commit. **On GitHub too** (Joey, 2026-12-12: "Run checks on github since there free
 there"): `.github/workflows/check.yml` runs the same gate on every push to `main` and every pull request, actions
 pinned to exact commits. Proven able to fail (2026-12-12): the docs check on a stale path and section, the lint

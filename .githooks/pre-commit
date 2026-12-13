@@ -1,0 +1,5 @@
+#!/bin/sh
+# The gate runs before every commit as well as every push (docs/development.md §The gate): a commit with a failing
+# check can't be made (it happened twice by hand, 2026-12-12 and -13). It checks the working folder, not only what is
+# staged — stricter, never looser: an unfinished unstaged change blocks the commit until it passes or is set aside.
+exec pnpm check
