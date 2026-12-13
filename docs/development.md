@@ -39,9 +39,11 @@ Every command is tested both ways — done, then undone back to the same data. J
 - **Nothing personal in the repository:** Joey's photos, scans, face, voice and measurements stay in a folder outside
   it (`~/Desktop/animation-tool-private/`, made when first needed, never committed); the repository holds only what
   is made from them that Joey has seen and approved for public view.
-- **A licence:** with none, "you retain all rights to your source code and no one may reproduce, distribute, or
-  create derivative works" (GitHub docs); an open licence can be added later, but one granted can't be taken back. —
-  **Joey's choice.**
+- **No licence — all rights kept — DECIDED (Joey, 2026-12-12: "We want to keep all the rights … this is what we're
+  trying to do to build our portfolio, to land jobs or create different games … we do not share unless we're getting
+  paid"):** no `LICENSE` file; the README says "All rights reserved". With none, "you retain all rights to your source
+  code and no one may reproduce, distribute, or create derivative works" (GitHub docs); GitHub's terms still let its
+  users view and fork a public repository. What we take in from others is only what their licences allow.
 - **GitHub Actions are free here:** "Standard GitHub-hosted runners in public repositories" don't draw from the paid
   allowance (GitHub billing docs). Whether the gate also runs there on each push — **Joey's choice**; until then the
   gate runs on this machine only.

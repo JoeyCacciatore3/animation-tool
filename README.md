@@ -25,3 +25,8 @@ design in draft (`docs/DESIGN.md`), nothing built.**
 - **Never locked in:** three.js preferred, but no engine chosen without knowing the landscape.
 - **Its own project**, the knowledge ported over properly (this folder).
 - **Stack, page, first family, public GitHub** — `docs/DESIGN.md` §7.
+- **All rights kept, no licence:** a portfolio piece, shared only when paid (`docs/development.md` §Public).
+
+---
+Copyright © 2026 Joey. All rights reserved. This repository is public to view; no licence is granted to copy,
+modify or distribute any part of it.
